@@ -1,0 +1,51 @@
+{
+  "name": "rv-md-paper",
+  "version": "0.1.0",
+  "description": "Turns a Markdown note into a print-quality PDF, in my design system.",
+  "type": "module",
+  "bin": {
+    "mdpdf": "./bin/mdpdf.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "mdpdf": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "MDPDF_MMDC=/nonexistent vitest run",
+    "test:browser": "vitest run tests/mermaid.test.ts tests/chart.test.ts",
+    "test:all": "vitest run",
+    "samples": "tsx scripts/samples.ts"
+  },
+  "author": "Rishav Sharma",
+  "license": "MIT",
+  "dependencies": {
+    "remark-directive": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "rv-design-tokens": "file:vendor/rv-design-tokens-0.1.0.tgz",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
+  },
+  "bundleDependencies": [
+    "rv-design-tokens"
+  ],
+  "devDependencies": {
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "docs",
+    "fonts",
+    "tokens",
+    "typst"
+  ]
+}
