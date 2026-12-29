@@ -1,5 +1,9 @@
 # Reference
 
+Every flag, every piece of Markdown and every rule. To learn `mdpdf`, start with the [tutorial](tutorial.md). To do one thing, see [How do I…?](how-to.md). This page is for looking something up, and the rare cases are folded.
+
+**On this page:** [command line](#command-line) · [front matter](#front-matter) · [title and headings](#title-and-headings) · [output](#output-formats) · [Markdown](#markdown) · [page orientation](#page-orientation) · [contents, cover, logo and signature](#contents-cover-watermark-logo-and-signature) · [lessons](#lesson-structure) · [where pages break](#pagination) · [design tokens](#design-tokens)
+
 ## Command line
 
 ```
@@ -36,10 +40,11 @@ There are two types of page. `note` sets a plain Obsidian note in one column. `c
 | `-h`, `--help` | switch | | none |
 | `-v`, `--version` | switch | | none |
 
-Notes:
+<details>
+<summary>What each flag does exactly</summary>
 
 - `--type cornell` on a note with nothing for its left column (no `##` heading, no `:::margin` note and no knowledge-check question) prints it as a note.
-- `--paper-bg` sets every colour. `--font` sets the faces, the print sizes, the page margins, the corner radius and the small mark in the header.
+- `--paper-bg` sets every colour. `--font` sets the faces, the print sizes, the corner radius and the small mark in the header.
 - `--accent` keeps both accent colours, one of them or neither:
 
   | Value | Blue: highlights, links, underlines, text inside code, the main bar or line | Espresso: the title, numbers, code keywords |
@@ -54,18 +59,25 @@ Notes:
 - `--layout rail` draws a heavy line across the column above each `##` of a note.
 - `--toc` and `--cover` take no value. Each has a `--no-` form that forces it off, even when front matter turns it on.
 - `--typst` writes the generated Typst source to `<input name>.typ`, or to `-o`, which must then end in `.typ`.
-- Enum values are case-insensitive, except that `page-size` is upper-cased.
+- Values can be in any case, such as `Snow` or `a4`.
 - Boolean front matter accepts `true`, `false`, `on`, `off`, `yes`, `no`, `1`, `0`. An empty value (`toc:` with nothing after it) counts as on.
+
+</details>
 
 ## Precedence
 
 For each option: an explicit CLI flag, then front matter, then the default.
 
+<details>
+<summary>What happens with a wrong value</summary>
+
 A front matter `type` that `mdpdf` doesn't know is ignored, because Obsidian notes use `type` for their own purposes. An unknown `paper-bg`, `accent`, `font`, `spacing`, `headings`, `layout` or `logo` in front matter warns, and the default applies. A list where text is expected (Obsidian's multi-value properties) is joined with commas; any other list or map there is ignored with a warning. Every other bad front matter value is an error. So is a bad value on the command line, and the message names the possible ones.
+
+</details>
 
 ## Front matter
 
-YAML between `---` lines on the first lines of the file. An empty block is valid. Invalid YAML stops the run, except in an embedded note, where it warns.
+Settings between `---` lines at the very top of the note, written in YAML.
 
 | Key | Effect |
 |---|---|
@@ -76,7 +88,7 @@ YAML between `---` lines on the first lines of the file. An empty block is valid
 | `locator` | Header text, top left. Default: the note's parent folder name. |
 | `series` | Footer text, bottom left. Default: the vault name. Outside a vault it is left out unless `locator` is set, so the folder name doesn't print twice. |
 
-The vault is the nearest parent folder that holds `.obsidian`. With none, it is the note's own folder.
+The vault is the nearest parent folder that holds `.obsidian`. With none, it is the note's own folder. An empty block is fine. Invalid YAML stops the run, except in an embedded note, where it warns.
 
 ## Title and headings
 
@@ -165,15 +177,23 @@ Fenced blocks. The info string takes these forms:
 ```{.py filename="app.py" lang-label="Python"}
 ````
 
+<details>
+<summary>How code prints</summary>
+
 - The block prints in an outlined panel. `title` or `filename` prints in the strip above the code.
 - The language label is the language with a capital, such as Python, JavaScript or YAML. `lang-label` overrides it.
 - Highlighting marks strings, keywords and comments (in italic).
 - Tabs become four spaces. Lines wrap to the panel width, at a space where one is near the end, else after `,` `(` `[` `{` or before `.`. A wrapped line hangs two columns past its indent and shows `↪`.
 - Fences inside callouts and quotes work.
 
+</details>
+
 ### Figures
 
 A paragraph that holds only an image, `![caption](path)` or `![[path]]`, becomes a numbered figure: `Fig. 1`, `Fig. 2`. Mermaid diagrams share the numbering.
+
+<details>
+<summary>Size, formats, and pictures that can't be read</summary>
 
 - The alt text is the caption. Inline Markdown in it renders: code, emphasis, links, maths.
 - `![caption|360](x.png)` and `![[x.png|360]]` set the width to 360 px, at 96 px per inch, capped at the column width. `|360x200` reads only the width.
@@ -183,17 +203,27 @@ A paragraph that holds only an image, `![caption](path)` or `![[path]]`, becomes
 - An image in a line of text sets 1 em tall, with no caption.
 - Not found: `↳ target` in grey, plus a warning. Remote URL, or a damaged or truncated image file (PNG, GIF and WebP are checked block by block and JPEG up to its image data; an SVG must be well-formed XML with an `svg` root in the SVG namespace): same. So is an image that passes those checks but that Typst still can't decode, such as an SVG with an unquoted attribute or no size: each image is drawn once before the note builds.
 
+</details>
+
 ### Maths
 
 `$x^2$` inline and `$$x^2$$` display, in LaTeX through the vendored mitex package. Display maths is centred and numbered `(1)`, `(2)`. `$$` on one line, alone in its paragraph, is display maths. A single `$$` in the middle of a line prints as text.
+
+<details>
+<summary>When a dollar sign is money, and formulas that fail</summary>
 
 A `$` is not maths when whitespace follows the opening one, whitespace precedes the closing one, or a digit follows the closing one. `$5 and $10` prints as text.
 
 A `%` starts a LaTeX comment to the end of its line; `\%` prints a percent sign. A formula that mitex fails on (an unknown command or environment, unbalanced braces) prints as code with a warning, and the others still print as maths; comments are not checked. On Typst 0.14, `\trianglelefteq`, `\unlhd` and the other triangle relations print as code too: mitex uses their Typst 0.15 names.
 
+</details>
+
 ### Mermaid
 
 A fence with the language `mermaid` is drawn with mermaid-cli, in the document's colours and fonts, and set as a numbered figure. A diagram too wide to read is drawn again with tighter spacing.
+
+<details>
+<summary>Captions, charts and diagram types</summary>
 
 - A `title:` in the diagram's own `---` header becomes the caption.
 - Without mermaid-cli, with `--no-mermaid`, or when a diagram fails or uses HTML labels, the source prints as a code block labelled Mermaid.
@@ -201,6 +231,8 @@ A fence with the language `mermaid` is drawn with mermaid-cli, in the document's
 - A name after `line`, such as `line "Monday" [21, 38]`, prints at the end of its line, with its last value. Named bars, and bars of more than one series, get a key under the chart, with `Series 1`, `Series 2` for bars without a name.
 - Styled types: flowchart, sequence, class, gantt, pie, timeline, mindmap, gitGraph and xychart. Other types go through mermaid-cli with the same base theme, but their look is not tuned.
 - `:::accent` on a flowchart node picks it out.
+
+</details>
 
 ### Callouts
 
@@ -219,10 +251,15 @@ The text after the marker on the first line is the title. The label stands left 
 | failure | failure, fail, missing, bug | A darker fill and an outline. |
 | inverted | danger, error | A dark fill, with everything on it light. |
 
+<details>
+<summary>Folded, nested and unknown callouts</summary>
+
 - Unknown types take the neutral look and print their own name as the label.
 - `[!type]-` folds the callout to one line: the label and the title (or the label alone). The body is not printed. `[!type]+` prints open.
 - Callouts nest two levels. A deeper one prints at the second level's depth.
 - Inside a callout, code and inline code step one tone off the callout's fill.
+
+</details>
 
 ### Directives
 
@@ -258,17 +295,27 @@ Inline and one-line forms such as `5:45` stay plain text.
 | `^block-id` at the end of a line | Removed. |
 | `{#id .class}` after a heading, image or display maths | Removed (Pandoc attributes from older notes). |
 
+<details>
+<summary>How files are found, and what an embedded note prints</summary>
+
 Files resolve relative to the note, then from the vault root, then by file name anywhere in the vault (shortest path wins). `.obsidian`, `.trash`, `.git` and `node_modules` are skipped. Nothing outside the vault root is read: a symlink whose target lies outside it counts as not found.
 
-A note embed prints between two rules, with the note's name (and heading) above it. Its front matter is dropped. Its headings move one level deeper. Embeds inside it do not expand. `#Heading` takes the section up to the next heading of the same or higher level, with the note's footnote definitions. Its headings never take a section number. Block-id embeds (`#^id`) are not supported.
+A note embed prints between two rules, with the note's name (and heading) above it. Its front matter is dropped. Its headings move one level deeper. Pictures inside it print. A note inside it does not open. `#Heading` takes the section up to the next heading of the same or higher level, with the note's footnote definitions. Its headings never take a section number. Block-id embeds (`#^id`) are not supported.
+
+</details>
 
 ### Footnotes and links
 
 - `[^1]` with `[^1]: text` prints a page footnote, numbered by position, with the number raised before the note. It can hold several paragraphs, lists, code and tables. One cited in a table header prints once, even when the header repeats on later pages or the table sets as cards. A second reference to the same note points back to the first. Two markers side by side get a comma between them, so notes 1 and 2 never read as 12. An undefined reference prints as written.
 - `[text](url)` prints coloured, underlined text and the URL as a footnote, without `https://` or a trailing `/`. `[text]()` prints the text alone.
 - `[text](#heading)` prints underlined text that jumps to that heading, with no footnote. The name can be GitHub's (`#my-heading`; a repeated heading adds `-1`, `-2`) or Obsidian's (`#My%20Heading`). A name that no heading has prints the text and warns. Inside an embedded note, links reach only that note's headings.
+<details>
+<summary>Reference links, bare URLs and email addresses</summary>
+
 - Reference links and images, `[text][ref]`, `[ref][]`, `[ref]` and `![alt][ref]`, use the note's `[ref]: url` definitions and print as their inline forms.
 - A bare URL, or a link whose text is its URL (or its address, for `mailto:`), prints in mono, with no footnote, and can be clicked. Other `mailto:` links get the address as their footnote.
+
+</details>
 
 ### Cross-references
 
@@ -278,22 +325,32 @@ A note embed prints between two rules, with the note's name (and heading) above 
 
 ### Page breaks
 
-- `\newpage` alone on a line, or `<div style="page-break-after: always"></div>`, starts a new page.
+- `\newpage` as a paragraph of its own, with an empty line above and below, or `<div style="page-break-after: always"></div>`, starts a new page.
 - `{.pagebreak}` after a `##` to `######` heading (`## Checklist {.pagebreak}`) starts that section on a new page. On the title it is ignored.
 - Inside a callout, list, quote, embed, margin note, summary or a numbered step's body, a page break is ignored.
 
 ### Symbols
 
+<details>
+<summary>Which symbols print, and in which font</summary>
+
 Symbols such as ❗ ✓ ✗ ⚠ ★ ☐ ☑ and emoji such as 🚩 ✅ ❌ print in the text's own ink colour. Each fallback list ends with Typst's built-in DejaVu Sans Mono and New Computer Modern Math, then the bundled Noto Sans Symbols 2 and Noto Emoji, so a symbol prints from the first of these that has it (✓ ✗ ⚠ come from DejaVu). Colour emoji are not supported. A character that prints but that no bundled font has gets a warning, wherever it comes from: the text, the front matter or an embedded note.
+
+</details>
 
 ## Page orientation
 
 - `--orientation landscape` sets every page landscape. Margins stay the same and the text column takes the extra width; a lesson keeps its side columns, and the text column widens.
 - `{.landscape}` (or `{.portrait}`) after a top-level `##` to `######` heading prints that section, up to the next heading of the same or higher level, on pages of that orientation. A `---` just before the section is dropped, since the section starts a page.
 - A `:::landscape … :::` (or `:::portrait`) container does the same for any content.
+<details>
+<summary>What happens around a turned page</summary>
+
 - That content starts a new page. The page after it returns to the document's orientation. A run longer than a page continues on pages of the same orientation.
 - The header, footer and folio follow each page's orientation, and page numbers run on in sequence.
 - Tables, code and diagrams fit the width of the page they sit on, and figures and kept-whole blocks fit its height. A wide table that doesn't fit in portrait gets a landscape page automatically (see [Pagination](#pagination)). Inside a callout, list or other container, `:::landscape` prints its content in place.
+
+</details>
 
 ## Contents, cover, watermark, logo and signature
 
@@ -335,6 +392,9 @@ The rest is body text of the row above it, `####` included. A `##` with no text 
 | An ordered list of one item, then a folded callout | A question row. The question is in the text column, with its list number. The answer is beside it, labelled by the callout title, else Answer. |
 | `> [!summary]` or `:::summary` at the top level | The summary, with its label beside it. |
 
+<details>
+<summary>Small rules of a lesson page</summary>
+
 In a lesson:
 
 - The date stands left of the title.
@@ -349,7 +409,14 @@ Running head: from page 2, the text of the latest earlier `##`, without its foot
 
 In a note there are no rows: `:::margin` is an aside and a summary is a callout.
 
+</details>
+
 ## Pagination
+
+Headings stay with their text, and pictures, callouts and short tables stay whole. The exact rules:
+
+<details>
+<summary>Every rule for page breaks</summary>
 
 - Headings keep with the next block. So does a paragraph that is only bold text (`**hogu**`), or a line of up to 300 characters ending in a colon. If under 64 pt remain (51 pt on A5), the heading moves to the next page. Inside callouts, embeds and lists, a heading does not move.
 - A lesson row needs room for its whole side column; a question row stays whole.
@@ -363,6 +430,8 @@ In a note there are no rows: `:::margin` is an aside and a summary is a callout.
 - A table that doesn't fit in landscape either prints as one card per row: the row's name in bold, then each header beside its cell. A single row taller than a page prints as a card on its own, and the table resumes after it with its header.
 - A paragraph of up to 300 characters straight before a table introduces it and stays on the table's page.
 - A table with fewer than 9 body rows moves whole to the next page. A longer one starts only where its header and first 3 rows fit, then breaks between rows, and the header repeats.
+
+</details>
 
 ## Design tokens
 
