@@ -1,83 +1,70 @@
 # rv-md-paper
 
-I write my notes and lessons in Obsidian, and I want them to look good on paper. `mdpdf` turns a Markdown note into a PDF in my own design system, with Typst doing the typesetting.
+I write my notes and lessons in Obsidian, and I want them to look good on paper. `mdpdf` turns a Markdown note into a PDF in my own design.
 
 ![A note, a Cornell lesson and a page of charts on brown paper](docs/pages.png)
-
-Two types of page:
-
-- **note**: a regular Obsidian note, in one column. This is the default.
-- **cornell**: a lesson. Each section's question stands large beside its text, with terms under it.
-
-## Flags
-
-The first value is the default. Every flag also works in front matter, such as `type: cornell`.
-
-| Flag | Values | What it does |
-|---|---|---|
-| `--type` | `note`, `cornell` | A regular note, or a lesson with questions beside the text. |
-| `--paper-bg` | `snow`, `linen`, `coffee` | The paper, and with it every colour: cool white, warm white or brown. |
-| `--accent` | `both`, `blue`, `espresso`, `none` | Which of the two accent colours to use. |
-| `--font` | `anek`, `atkinson` | Anek Latin or Atkinson Hyperlegible, with their sizes and margins. |
-| `--spacing` | `normal`, `tight` | Tight has smaller gaps and closer lines, at the same text size. |
-| `--headings` | `written`, `numbers`, `mark`, `fills` | What stands before each `##`: your number, a counted one, or a small mark. |
-| `--logo` | `mark`, `rain`, `cube`, `capitals`, `name`, `none`, a picture | What prints top right. |
-| `--layout` | `open`, `rail` | Rail draws a heavy line above each `##` of a note. |
-| `--sign` | a picture | Your signature, after the last line of a note. |
-| `--page-size` | `A4`, `A5` | The paper size. |
-| `--orientation` | `portrait`, `landscape` | Which way the page stands. |
-| `--cue-side` | `left`, `right` | The side of a lesson's questions. |
-| `--lang` | `en`, `hi`, `kn` | Script settings. |
-| `--author` | text | A name in the footer. |
-| `--toc` | switch | A contents list. |
-| `--cover` | switch | A cover page. |
-| `--watermark` | text | Large light text across every page. |
-
-The colours, sizes and marks come from my design system. Its library, `rv-design-tokens`, is packed in `vendor/`, and `npm install` installs it from there. The fonts are in `assets/fonts/`.
-
-Also: landscape pages for wide tables, page breaks, cross-references to figures and equations, and symbols and emoji (in one ink colour). See the [how-to guides](docs/how-to.md).
-
-## Install
-
-You need:
-
-- Node 20 or later (22.12 or later to run the tests)
-- Typst 0.14 or later, on your PATH
-- Optional, for diagrams: mermaid-cli 11 or 12 (`mmdc`) and Chrome
-
-```sh
-npm install && npm run build
-node bin/mdpdf.js --help
-```
-
-To use `mdpdf` as a command from any folder:
-
-```sh
-npm link
-```
-
-It runs the code in this folder, so after a change run `npm run build`. To install a separate copy instead:
-
-```sh
-npm pack --pack-destination /tmp && npm install -g /tmp/rv-md-paper-0.1.0.tgz
-```
-
-Run that again after changing the code.
 
 ## Use
 
 ```sh
-mdpdf note.md                                  # writes note.pdf beside note.md
-mdpdf lesson.md --type cornell --cue-side right
-mdpdf note.md --paper-bg linen --font atkinson
-mdpdf note.md --headings mark --layout rail --sign ~/sign.svg
-mdpdf note.md --page-size A5 -o note-a5.pdf
-mdpdf plan.md --logo brand.png --toc --watermark Draft
+mdpdf note.md                       # writes note.pdf beside it
+mdpdf lesson.md --type cornell      # questions on the left, to test yourself
+mdpdf note.md --paper-bg coffee     # brown paper
 ```
 
-## Docs
+That's all you need to start. The [tutorial](docs/tutorial.md) prints your first two PDFs in a few minutes.
 
-- [Tutorial](docs/tutorial.md): render a note, then a lesson.
-- [How-to guides](docs/how-to.md): paper, accent, font, headings, signature, print sizes, diagrams, embeds, export.
-- [Reference](docs/reference.md): flags, front matter, Markdown support, layout rules.
-- [Explanation](docs/explanation.md): how the pipeline works and why.
+## Install
+
+You need [Node](https://nodejs.org) 20 or later and [Typst](https://typst.app) 0.14 or later.
+
+```sh
+npm install && npm run build && npm link
+```
+
+Then `mdpdf` works in any folder. It runs the code in this one, so after a change, run `npm run build` again. For diagrams, [install mermaid-cli](docs/how-to.md#get-diagrams-drawn) too.
+
+## Flags
+
+A flag counts for one print. To keep it, write it at the top of the note, such as `type: cornell`. The first value is what you get without asking.
+
+**The look**
+
+| Flag | Values | What it changes |
+|---|---|---|
+| `--type` | `note`, `cornell` | A regular note, or a lesson with questions beside the text |
+| `--paper-bg` | `snow`, `linen`, `coffee` | Cool white, warm white or brown paper, with matching colours |
+| `--font` | `anek`, `atkinson` | The font, with its own sizes |
+| `--accent` | `both`, `blue`, `espresso`, `none` | Which of the two small accent colours to use |
+| `--spacing` | `normal`, `tight` | Tight fits more on a page, at the same letter size |
+
+<details>
+<summary><b>The other twelve</b></summary>
+
+| Flag | Values | What it changes |
+|---|---|---|
+| `--headings` | `written`, `numbers`, `mark`, `fills` | What stands before each section |
+| `--layout` | `open`, `rail` | Rail draws a heavy line above each section of a note |
+| `--logo` | `mark`, `rain`, `cube`, `capitals`, `name`, `none`, or a picture | What prints top right |
+| `--sign` | a picture | Your signature, after the last line of a note |
+| `--author` | text | A name in the footer |
+| `--cover` | no value, off without it | A cover page |
+| `--toc` | no value, off without it | A list of contents |
+| `--watermark` | text | Large pale text across every page |
+| `--page-size` | `A4`, `A5` | The size of the paper |
+| `--orientation` | `portrait`, `landscape` | Which way it stands |
+| `--cue-side` | `left`, `right` | The side of a lesson's questions |
+| `--lang` | `en`, `hi`, `kn` | English, Hindi or Kannada |
+
+</details>
+
+## Learn more
+
+| Page | Read it to |
+|---|---|
+| [Your first two PDFs](docs/tutorial.md) | get started |
+| [How do I…?](docs/how-to.md) | do one specific thing |
+| [How it works](docs/explanation.md) | follow one small note from Markdown to PDF |
+| [Reference](docs/reference.md) | look up a flag or a rule |
+
+The colours, fonts and sizes come from my design system, through its library in `vendor/`.

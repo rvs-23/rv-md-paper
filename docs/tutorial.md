@@ -1,91 +1,124 @@
-# Tutorial: from note to lesson
+# Your first two PDFs
 
-You will render a note, then a lesson, then write a small lesson of your own. Run every command from the repo root. Install first (see the [README](../README.md)). The examples use `mdpdf`; if you did not run `npm link`, write `node bin/mdpdf.js` instead.
+You'll print one small note, then turn it into a lesson you can test yourself with. It takes a few minutes. Install `mdpdf` first, as the [README](../README.md#install) shows.
 
-## 1. Render a note
+## 1. Print a note
 
-```sh
-mkdir -p /tmp/out
-mdpdf examples/spark-skew.md -o /tmp/out/skew.pdf
+Save this as `stop.md`, in any folder:
+
+```md
+# When to stop practising
+
+After 40 minutes I play **worse**, not better.
+
+## What I do now
+
+I stop when I make ==three mistakes in a row==.
 ```
 
-The last line says `mdpdf: wrote /tmp/out/skew.pdf`. Open the file. You see one column on a white page, with a title, a chart, a diagram and a callout. The file's front matter set the header (`locator`) and footer (`series`).
-
-Change the look with flags. Flags win over front matter:
+Then print it:
 
 ```sh
-mdpdf examples/spark-skew.md --paper-bg linen --font atkinson -o /tmp/out/skew-linen.pdf
+mdpdf stop.md
 ```
 
-## 2. Render a lesson
-
-`word-counter.md` starts with `type: cornell`:
-
-```sh
-mdpdf examples/word-counter.md -o /tmp/out/counter.pdf
+```text
+mdpdf: wrote /your/folder/stop.pdf
 ```
 
-A lesson has a column on the left. Look for three things:
+Open `stop.pdf`. It looks like the page on the left:
 
-- Each section's question stands large in that column, beside its text. A section without a question shows its heading there.
-- Short definitions sit under the question. In the source they are `:::margin` blocks.
-- The summary comes last, with its label in the left column.
+![The note on the left, and the lesson it becomes on the right](first-pdfs.png)
 
-Now put the column on the other side, with section numbers:
+You set nothing, and it already has a title, a header, a page number and a highlight. `mdpdf` reads what each line is and gives it the right look.
 
-```sh
-mdpdf examples/tmux-101.md --cue-side right --headings numbers -o /tmp/out/tmux.pdf
-```
+<details>
+<summary>It says "command not found"</summary>
 
-`tmux-101.md` ends in a knowledge check: six numbered questions, each answered in the side column. Then try `--headings fills` to watch a small mark fill up section by section.
+You skipped `npm link`. Run it once in the `rv-md-paper` folder.
 
-## 3. Write a lesson
+</details>
 
-Save this as `/tmp/out/lesson.md`:
+## 2. Put a question beside the text
 
-````md
+**The problem:** a week later you want to know if you still remember this. On the note, the answer is right there, so you read it and feel clever.
+
+**The fix:** put a question beside the text. Then you can cover the text with your hand and answer first.
+
+Change `stop.md` to this:
+
+```md
 ---
 type: cornell
-locator: Lesson 01
-series: Spark Basics
 ---
-# Why shuffles are slow
+# When to stop practising
 
-## What a shuffle is
+## The rule
 
 :::margin
-**Shuffle** Moving rows between executors so equal keys meet.
+When is it time to stop?
 :::
 
-A shuffle sends every row to the executor that owns its key. It crosses the network, so it costs far more than a local step.
-
-## What to do about it
-
-Filter early. Fewer rows means less to move.
-
-1. Why does filtering before a join help?
-
-> [!check]- Answer
-> Fewer rows cross the network.
-
-> [!summary]
-> A shuffle moves rows by key. Filter first to move less.
-````
-
-Render it:
-
-```sh
-mdpdf /tmp/out/lesson.md -o /tmp/out/lesson.pdf
+After 40 minutes I play **worse**, not better. I stop when I make ==three mistakes in a row==.
 ```
 
-What each part did:
+Print it again with `mdpdf stop.md`. The question now stands large on the left.
 
-- `type: cornell` switched on the side column.
-- `##` headings became rows. A row's terms sit beside their own section, so they cannot drift.
-- `:::margin` put the definition in the side column. A margin note that is one paragraph ending in `?` is the section's question, and prints large.
-- A one-item numbered list followed by a folded `> [!check]-` callout became a question with its answer beside it.
-- `> [!summary]` became the closing summary.
+Two things did this:
 
-Add `--page-size A5` and render again to see the same lesson in print size.
+- **`type: cornell`** gives the page a second column. The name comes from Cornell University, where this way of taking notes was taught.
+- **`:::margin`** puts something in that column. Under a `##` heading, one that ends with a question mark is the question of that section and prints large.
 
-Next: [How-to guides](how-to.md) for specific tasks, [Reference](reference.md) for every option.
+The lines between `---` at the top are the note's settings, called **front matter**.
+
+## 3. Explain a word
+
+"Mistake" could mean many things. Add this under the first `:::margin` block:
+
+```md
+:::margin[Mistake]
+A wrong note, or a right one played late.
+:::
+```
+
+A word in square brackets is a term, so this one prints small, under the question.
+
+## 4. Test yourself at the end
+
+Add this as the last lines:
+
+```md
+1. Why not stop at the first mistake?
+
+> [!check]- Answer
+> One mistake is chance. Three in a row are tiredness.
+```
+
+The question goes in the text, and its answer beside it. Two things make that happen: the numbered list has only one question, and its answer follows in a box that is folded, which is what the `-` after `[!check]` means.
+
+Your lesson now looks like the page on the right in the picture above.
+
+## 5. Change how it looks
+
+Try each of these:
+
+```sh
+mdpdf stop.md --paper-bg coffee
+mdpdf stop.md --font atkinson
+mdpdf stop.md --cue-side right
+```
+
+These are **flags**. A flag counts for one print. To keep a look, write it at the top of the note, without the dashes:
+
+```yaml
+type: cornell
+paper-bg: coffee
+```
+
+If the two disagree, the flag wins.
+
+## Where to go next
+
+- **Print something bigger.** `examples/` has notes with charts, code, maths and Hindi. Try `mdpdf examples/spark-skew.md`, from the `rv-md-paper` folder.
+- **Do one specific thing:** the [how-to guides](how-to.md).
+- **Understand what happened:** [how it works](explanation.md) follows this same note through `mdpdf`.

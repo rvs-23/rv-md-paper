@@ -1,28 +1,44 @@
-# How-to guides
+# How do I…?
 
-Each recipe is independent. Commands run from the repo root; `mdpdf` is `node bin/mdpdf.js` if you have not run `npm link`. Every flag can also go in the note's front matter. A flag on the command line wins. See [Reference](reference.md) for all values.
+Find your question in the table. Most answers are one line. The sections below say more, and the folded parts hold the exceptions.
 
-## Choose paper, font and accent
+| I want to… | Write |
+|---|---|
+| print a note | `mdpdf note.md` |
+| [print a lesson](#print-a-lesson) | `--type cornell` |
+| [change the paper, font or accent](#change-the-look) | `--paper-bg linen --font atkinson --accent blue` |
+| [fit more on a page](#fit-more-on-a-page) | `--spacing tight` or `--page-size A5` |
+| [number or mark the sections](#number-or-mark-the-sections) | `--headings numbers` or `--headings mark` |
+| [change the header and footer](#change-the-header-and-footer) | `locator:`, `series:` and `author:` in the note |
+| [add a logo](#add-a-logo) or [sign a letter](#sign-a-letter) | `--logo brand.png`, `--sign sign.svg` |
+| [add a cover, contents or a watermark](#add-a-cover-contents-or-a-watermark) | `--cover --toc --watermark Draft` |
+| [start a new page](#start-a-new-page) | `\newpage` |
+| [print a wide table](#print-a-wide-table) | `## Heading {.landscape}` |
+| [add a picture or another note](#add-a-picture-or-another-note) | `![[chart.png]]`, `![[Other note]]` |
+| [refer to a figure or a heading](#refer-to-a-figure-or-a-heading) | `[@fig:skew]`, `[[#Setup]]` |
+| [write Hindi or Kannada](#write-hindi-or-kannada) | `lang: hi` or `lang: kn` |
+| [get diagrams drawn](#get-diagrams-drawn) | Install mermaid-cli once |
+| [get pictures instead of a PDF](#get-pictures-instead-of-a-pdf) | `-o pages.png` |
+| [change mdpdf itself](#change-mdpdf-itself) | |
 
-```sh
-mdpdf note.md --paper-bg linen
-mdpdf note.md --font atkinson
-mdpdf note.md --accent none
-```
-
-Or in front matter, so the note always prints that way:
+**A flag counts for one print.** To keep a setting, write it at the top of the note, without the dashes:
 
 ```yaml
+---
+type: cornell
 paper-bg: linen
-font: atkinson
-accent: espresso
+---
 ```
 
-`paper-bg` sets every colour: `snow` (cool white), `linen` (warm white) or `coffee` (brown). `font` sets the faces, the print sizes, the page margins, the corner radius and the small mark in the header. `accent` keeps both accent colours, one of them or neither: blue is for highlights, links, text inside code and the bar or line of a chart that matters most, and espresso is for the title, numbers and code keywords. `--logo` changes what prints top right.
+A flag wins over the note. The [reference](reference.md) lists every flag and value.
 
-## Ask a question beside a lesson section
+## Print a lesson
 
-The first margin note of a section is its question if it ends with a question mark and has no `[Term]`:
+```sh
+mdpdf lesson.md --type cornell
+```
+
+The questions stand in a column on the left. `--cue-side right` puts it on the right. A question is a margin note that ends with a question mark:
 
 ```md
 ## Every object needs a key
@@ -38,224 +54,279 @@ Unique for every object, and the same after every build.
 Two students are called Neo.
 ```
 
-With `type: cornell` it prints large, left of the text. A section without a question shows its heading there.
+The [tutorial](tutorial.md) builds a lesson step by step.
 
-## Print on A5
+<details>
+<summary>What happens without a question</summary>
+
+The section shows its heading in the large place. If a note has nothing at all for the left column, it prints as a normal note.
+
+A section has one question: its first margin note that is a single paragraph, has no `[Term]` and ends with a question mark. The section needs a `##` or `###` heading.
+
+</details>
+
+## Change the look
 
 ```sh
-mdpdf note.md --page-size A5
+mdpdf note.md --paper-bg linen     # snow (cool white), linen (warm white), coffee (brown)
+mdpdf note.md --font atkinson      # anek, atkinson
+mdpdf note.md --accent espresso    # both, blue, espresso, none
 ```
 
-Type scales to 0.9 and spacing to 0.8, and a lesson's side column with them. To fit more on a page without smaller type, add `--spacing tight`.
+- **Paper** changes every colour, not only the background.
+- **Font** also brings its own sizes and small mark in the header.
+- **Accent:** blue is for what to notice, such as a highlight, a link or the longest bar. Espresso is for the title, the numbers and keywords in code.
 
-## Put the side column on the right
-
-For lessons:
+## Fit more on a page
 
 ```sh
-mdpdf lesson.md --cue-side right
+mdpdf note.md --spacing tight      # smaller gaps, same letters
+mdpdf note.md --page-size A5       # half the paper, letters at 90%
 ```
 
-## Mark or number sections
+## Number or mark the sections
 
 ```sh
-mdpdf note.md --headings numbers   # 1, 2, 3 before each ##
-mdpdf note.md --headings mark      # the small mark before each ##
+mdpdf note.md --headings numbers   # 1, 2, 3
+mdpdf note.md --headings mark      # the small mark
 mdpdf note.md --headings fills     # the mark fills up as the note goes on
 ```
 
-A heading that already starts with `3. ` keeps its own number with `numbers`. For a heavy line above each section of a note, add `--layout rail`.
+For a heavy line above each section of a note, add `--layout rail`.
 
-## Set the header and footer
+<details>
+<summary>If a heading already has a number</summary>
 
-Front matter:
+`## 3. Name` keeps its 3 with `numbers`. With `mark` and `fills`, the mark takes its place.
 
-```yaml
-locator: Lesson 05          # header, top left
-series: Developer Foundations   # footer, bottom left
-author: Neo                  # footer, before the page number
-```
+</details>
 
-Without `locator`, the header shows the note's parent folder name. Without `series`, the footer shows the vault name (the nearest parent folder with `.obsidian`, else the note's folder). `author` has a flag too: `--author "Neo"`. A list (`author: [Neo, Mia]`) prints joined with commas. A date that does not exist, such as `2026-02-31`, prints as written.
+## Change the header and footer
 
-## Write Hindi or Kannada notes
+At the top of the note:
 
 ```yaml
-lang: hi    # or kn
+locator: Lesson 05              # top left
+series: Developer Foundations   # bottom left
+author: Neo                     # bottom right, before the page number
 ```
 
-or `mdpdf note.md --lang kn`. Devanagari and Kannada text always prints, in Anek Devanagari and Anek Kannada. Bundled Noto fonts draw the rare characters those lack. `lang` adds what the script needs: 20 percent more line spacing, emphasis as a heavier weight instead of italic, and callout labels in the script. For a note that mixes both scripts, set `lang` to the main one. See `examples/essay-scripts.md`.
+<details>
+<summary>What prints if you write nothing</summary>
 
-## Get diagrams drawn
+Top left is the folder the note is in, and bottom left is the name of the vault. Outside a vault, the bottom left stays empty.
 
-Mermaid blocks need mermaid-cli and Chrome. Without them, `mdpdf` prints the diagram source as a code block.
+Several authors can be a list: `author: [Neo, Mia]`. For one print, `--author "Neo"` works too.
 
-1. Install mermaid-cli and Puppeteer, which it uses to run Chrome: `npm install -g @mermaid-js/mermaid-cli@12 puppeteer@25`. mermaid-cli 12 needs Node 22.13 or later. Versions 11 and 12 are supported and draw the same diagrams; any other major version prints a warning.
-2. Install a Chrome: `puppeteer browsers install chrome-headless-shell`, the small build the tests use. If you have Google Chrome, you can skip this: on macOS its default install path is found for you.
-3. If `mmdc` is not on your PATH, point to it: `export MDPDF_MMDC=/path/to/mmdc`.
-4. If Chrome lives elsewhere: `export PUPPETEER_EXECUTABLE_PATH=/path/to/chrome`.
+</details>
 
-Check it works:
-
-```sh
-mdpdf tests/fixtures/mermaid-all.md -o /tmp/mermaid.pdf
-```
-
-Skip drawing, for speed or for a text-only copy:
-
-```sh
-mdpdf note.md --no-mermaid
-```
-
-A diagram that fails prints a warning and falls back to code. If mermaid-cli isn't found (or `MDPDF_MMDC` points nowhere), diagrams print as code with one warning.
-
-## Embed a note or an image from the vault
-
-```md
-![[Spark shuffle basics]]
-![[Spark shuffle basics#Partitions]]
-![[chart.png|300]]
-```
-
-`mdpdf` looks for the file next to your note, then from the vault root, then by file name anywhere in the vault. A note embed prints inside a ruled block with its name above it. `#Heading` embeds only that section. Outside a vault, the search by name covers only two folder levels below the note (an `images/` folder beside it works). Symlinked folders are not followed, and a symlink leading out of the vault counts as not found. A file that is not a PNG, JPEG, GIF, WebP or SVG, or one that is damaged, is skipped with a warning. Embeds inside an embedded note do not expand. `|300` sets an image width in pixels.
-
-Ordinary `![caption](path.png)` works the same way. Remote URLs do not: they print a warning.
-
-## Print a wide table on a landscape page
-
-A table that can't be read in portrait moves to a landscape page by itself, with its heading. If it doesn't fit there either, it prints as one card per row. To choose landscape yourself:
-
-```md
-## Leaderboard {.landscape}
-
-| Rank | Project | … 15 columns … |
-```
-
-The section starts on a landscape page and the next section returns to portrait. For content that isn't a whole section, wrap it in `:::landscape` … `:::`. For a document that is landscape throughout, use `--orientation landscape` or `orientation: landscape` in front matter.
-
-## Add contents, a cover or a watermark
-
-```yaml
-toc: true          # contents after the title
-cover: true        # title page; numbering starts on the next page
-watermark: Draft   # light diagonal text on every page
-```
-
-The same work as flags: `mdpdf note.md --toc --cover --watermark Draft`.
-
-## Put a logo in the header
+## Add a logo
 
 ```sh
 mdpdf note.md --logo ~/Downloads/brand.png
-mdpdf note.md --logo capitals
 mdpdf note.md --logo none
 ```
 
-The logo prints top right on every page. PNG, JPEG, GIF, WebP and SVG work. A white logo made for a dark website disappears on light paper; use a dark version. In front matter, `logo: brand.png` finds the file next to the note or in the vault. The [Reference](reference.md#contents-cover-watermark-logo-and-signature) lists the built-in names.
+It prints top right on every page. PNG, JPEG, GIF, WebP and SVG work. There are [built-in ones](reference.md#contents-cover-watermark-logo-and-signature) too, such as `capitals`.
 
-## Sign a note
+A white logo made for a dark website disappears on paper, so take the dark version.
+
+## Sign a letter
 
 ```sh
 mdpdf letter.md --sign ~/Documents/signature.svg
 ```
 
-The picture prints after the last line. In front matter, `sign: signature.svg` finds the file next to the note or in the vault. Keep your signature out of any folder you share.
+The picture prints after the last line. Keep it out of any folder you share. Outside the vault it works only as a flag, because a note can't reach files out there.
 
-## Start a section on a new page
+## Add a cover, contents or a watermark
+
+```sh
+mdpdf note.md --cover --toc --watermark Draft
+```
+
+The watermark can be any text. In the note itself, write `cover: true`, `toc: true` and `watermark: Draft`.
+
+## Start a new page
+
+Write `\newpage` with an empty line above and below it, or mark the heading that should start the page:
 
 ```md
 ## Checklist {.pagebreak}
 ```
 
-Or put `\newpage` on a line of its own wherever the page should break.
+## Print a wide table
 
-## Link to a heading in the same note
+Do nothing first: in a note, a table that's too wide moves to a landscape page by itself. In a lesson it gets smaller letters, or prints as cards. To choose landscape yourself, mark the section:
 
 ```md
-## Contents
-
-- [[#Setup]]
-- [Results](#results)
+## Leaderboard {.landscape}
 ```
 
-Both jump to the heading in the PDF, with no footnote. `[[#Setup]]` prints as plain text and `[Results](#results)` underlined. For a contents list with page numbers, use `toc: true` instead.
+The next section is upright again. To turn the whole note, use `--orientation landscape`.
 
-## Refer to a figure or equation by number
+<details>
+<summary>If it isn't a whole section, or the table still doesn't fit</summary>
+
+Put anything between `:::landscape` and `:::` to turn just that part.
+
+A table that doesn't fit on a landscape page either prints as cards, one for each row.
+
+</details>
+
+## Add a picture or another note
 
 ```md
-The skew is plain in [@fig:skew]; [@eq:ratio] measures it.
+![Rows per partition](skew.png)
+![[chart.png|300]]
+![[Spark shuffle basics]]
+![[Spark shuffle basics#Partitions]]
+```
+
+The text in the first one is the caption. `|300` is the width in pixels. The last one adds only that section of the other note.
+
+<details>
+<summary>Where mdpdf looks, and what it skips</summary>
+
+It looks next to your note, then from the top of the vault, then by name anywhere in the vault. Outside a vault, it looks only two folders deep below the note. It doesn't follow linked folders, and never leaves the vault.
+
+A broken or unknown picture file and a picture from the internet are skipped with a warning. Pictures inside an embedded note print, but a note inside it doesn't open.
+
+</details>
+
+## Refer to a figure or a heading
+
+Give the figure or formula a name, then use it anywhere:
+
+```md
+The skew is plain in [@fig:skew], and [@eq:ratio] measures it.
 
 ![Rows per partition](skew.png){#fig:skew}
 
 $$S = \frac{\max n_i}{\bar n}$$ {#eq:ratio}
 ```
 
-This prints "Fig. 1" and "(1)", whichever comes first in the note.
+It prints "Fig. 1" and "(1)", and the numbers follow when you move things around.
 
-## Export PNG or SVG pages
+To jump to a heading, write `[[#Setup]]` or `[the setup](#setup)`.
+
+## Write Hindi or Kannada
+
+```yaml
+lang: hi    # or kn
+```
+
+The letters always print. `lang` adds what the script needs: more space between lines, bold instead of slanted words, and callout labels in the language. If a note mixes both, choose the main one. An example is `examples/essay-scripts.md`.
+
+## Get diagrams drawn
+
+A Mermaid diagram is drawn by mermaid-cli in a hidden Chrome. Install both once, with Node 22.13 or later:
 
 ```sh
-mdpdf note.md -o pages.png    # pages-1.png, pages-2.png, ...
+npm install -g @mermaid-js/mermaid-cli@12 puppeteer@25
+puppeteer browsers install chrome-headless-shell
+```
+
+Then try it, from the `rv-md-paper` folder:
+
+```sh
+mdpdf tests/fixtures/mermaid-all.md -o /tmp/mermaid.pdf
+```
+
+Without them, the diagram prints as code, with a warning. If you prefer the code, add `--no-mermaid`.
+
+<details>
+<summary>If it doesn't find them</summary>
+
+- With an older Node, install mermaid-cli 11. It works too.
+- With Google Chrome on a Mac, you can skip the second command.
+- `export MDPDF_MMDC=/path/to/mmdc` if `mmdc` is somewhere unusual.
+- `export PUPPETEER_EXECUTABLE_PATH=/path/to/chrome` if Chrome is.
+
+</details>
+
+## Get pictures instead of a PDF
+
+```sh
+mdpdf note.md -o pages.png    # pages-1.png, pages-2.png, …
 mdpdf note.md -o pages.svg
 ```
 
-PNG renders at 144 ppi. If an earlier export to the same name had more pages, the extra files stay, and a warning names them.
+If an earlier export had more pages, the extra files stay, and a warning names them.
 
-## See the generated Typst
+## Change mdpdf itself
+
+Everything here runs in the `rv-md-paper` folder. After a change to the code, `npm run build` brings it to the `mdpdf` command.
+
+### See what mdpdf hands to Typst
 
 ```sh
-mdpdf note.md --typst             # writes note.typ
-mdpdf note.md --typst -o out.typ
+mdpdf note.md --typst    # writes note.typ
 ```
 
-Use it to debug layout. The Typst imports the `mdpdf` package from `assets/typst`.
+[How it works](explanation.md) explains what's in it.
 
-## Update design tokens
+### Look at 20 sample PDFs
 
-Colours, font names and print sizes come from my library `rv-design-tokens`, packed in `vendor/`. To take in a new version, put its `.tgz` in `vendor/` in place of the old one, then:
+```sh
+npm run samples
+```
+
+They land in `samples/`: notes and lessons on every paper, with every kind of content. Look through them after a change to the design.
+
+### Update the pictures in the docs
+
+```sh
+npm run pictures
+```
+
+It prints the pictures of the README and the tutorial again, with the code as it is now. Run it in every pull request that changes how a page looks. If nothing changed, the files stay the same. The pictures show diagrams, so it needs mermaid-cli.
+
+### Run the tests
+
+```sh
+npm test               # everything except diagrams
+npm run test:browser   # the diagrams, with Chrome
+```
+
+GitHub runs both on every pull request, and `main` takes a change only when all three checks pass.
+
+<details>
+<summary>The three checks, and what they need</summary>
+
+| Check | Runs |
+|---|---|
+| `Typst 0.14.2`, `Typst 0.15.1` | The type check and `npm test`, on the oldest supported Typst and the current one |
+| `Diagrams` | `npm run test:browser`, with fixed versions of mermaid-cli, Puppeteer and Chrome |
+
+- The rule on `main` knows the checks by name. If you change a Typst version in `.github/workflows/test.yml`, change the name in the rule too, or nothing can be merged.
+- The tests need Node 22.12 or later, and Typst. Without Poppler, some layout tests skip themselves. Without `mmdc`, the diagram tests do.
+- The diagram tests are written for mermaid-cli 12.2.0 with chrome-headless-shell.
+- `MDPDF_TYPST=/path/to/typst npm test` runs them on another Typst.
+- `npm run typecheck` checks only the types.
+
+</details>
+
+### Update design tokens
+
+Colours, font names and print sizes come from my design system, as a packed file in `vendor/`. To bring in a new version, replace that file, then:
 
 ```sh
 npm install ./vendor/rv-design-tokens-<version>.tgz
 npm test
 ```
 
-The values that only `mdpdf` has, such as spacing and Mermaid sizes, are in `assets/tokens.json`. Edit that file and run `npm test`.
+The values that only `mdpdf` needs, such as the space between blocks, are in `assets/tokens.json`.
 
-## Run the tests
+### Update the maths package
 
-```sh
-npm test               # everything except drawing diagrams; never starts Chrome
-npm run test:browser   # the diagram tests: mermaid-cli and Chrome
-npm run test:all       # both
-```
+It's a copy in `assets/typst/preview/mitex/<version>`, so Typst never has to download it.
 
-All need Node 22.12 or later and Typst on PATH. `npm test` gives the same result on any machine with Typst and Poppler; without Poppler, some layout tests skip themselves. The diagram tests skip themselves without `mmdc`, and depend on the mermaid-cli and Chrome versions installed. They are written against mermaid-cli 12.2.0 with Puppeteer's chrome-headless-shell. Type-check only: `npm run typecheck`.
+<details>
+<summary>The steps</summary>
 
-GitHub runs these on each pull request and on `main` (`.github/workflows/test.yml`):
+1. Put the folder of the new version there, in place of the old one.
+2. Change the version in `lib.typ`, `src/render.ts` and `src/generate/latex.ts`.
+3. Run `npm test` on both Typst versions. A new version can use symbols that the older Typst doesn't have.
 
-| Check | Runs |
-|---|---|
-| `Typst 0.14.2`, `Typst 0.15.1` | The type check and `npm test`, on the oldest supported Typst and the current one. |
-| `Diagrams` | `npm run test:browser`, with fixed versions of mermaid-cli, Puppeteer and Chrome. |
-
-A pull request can't merge until all three pass. That rule is a GitHub ruleset on `main`, and it knows the checks by name. When you change a Typst version in the workflow, change the name in the ruleset too, or merging stays blocked.
-
-## Look at the samples
-
-```sh
-npm run samples
-```
-
-This prints 20 PDFs into `samples/`: notes and lessons on every paper, with every kind of content. Look through them after a change to the design. The list is in `scripts/samples.ts`.
-
-## Update the picture in the README
-
-```sh
-npm run picture
-```
-
-This prints `docs/pages.png` again with the code as it is now. Run it in every pull request that changes how a page looks, and commit the new picture. If nothing changed, the file stays the same. The three pages are listed in `scripts/picture.ts`.
-
-## Update the maths package
-
-mitex is a copy in `assets/typst/preview/mitex/<version>`, so Typst never downloads it. To update it, put the new version's folder there in place of the old one, then change the version in `lib.typ`, `src/render.ts` and `src/generate/latex.ts`. Run `npm test` on every Typst version the workflow lists: a new mitex can use symbol names that an older Typst doesn't have.
+</details>
