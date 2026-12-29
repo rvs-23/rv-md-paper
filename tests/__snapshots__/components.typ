@@ -575,8 +575,8 @@
     tableEdge: 3pt,
   ),
 )
-#let chrome = (locator: [notes], series: [vault], author: "Neo", watermark: none, logo: "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGcgZmlsbD0iIzZGNTU0NyI+PHBhdGggZD0nTTMgMmgyLjgwMHY3SDN6Jy8+PC9nPjxnIGZpbGw9IiM2RjU1NDciPjxwYXRoIGQ9J00zIDEwLjcwMGgyLjgwMHYzLjIwMEgzeicvPjwvZz48ZyBmaWxsPSIjMzk3QTlBIj48Y2lyY2xlIGN4PSc0LjQwMCcgY3k9JzE3JyByPScxLjUwMCcvPjwvZz48ZyBmaWxsPSIjNkY1NTQ3Ij48cGF0aCBkPSdNOC4xMDAgNWgyLjgwMHYzLjIwMEg4LjEwMHonLz48L2c+PGcgZmlsbD0iIzZGNTU0NyI+PHBhdGggZD0nTTguMTAwIDkuOTAwaDIuODAwdjguNjAwSDguMTAweicvPjwvZz48ZyBmaWxsPSIjMzk3QTlBIj48Y2lyY2xlIGN4PSc5LjUwMCcgY3k9JzIxLjUwMCcgcj0nMS41MDAnLz48L2c+PGcgZmlsbD0iIzZGNTU0NyI+PHBhdGggZD0nTTEzLjIwMCAyaDIuODAwdjUuMjAwaC0yLjgwMHonLz48L2c+PGcgZmlsbD0iIzZGNTU0NyI+PHBhdGggZD0nTTEzLjIwMCA4LjkwMGgyLjgwMHYyLjYwMGgtMi44MDB6Jy8+PC9nPjxnIGZpbGw9IiMzOTdBOUEiPjxjaXJjbGUgY3g9JzE0LjYwMCcgY3k9JzE0LjcwMCcgcj0nMS41MDAnLz48L2c+PGcgZmlsbD0iIzZGNTU0NyI+PHBhdGggZD0nTTE4LjMwMCA0aDIuODAwdjkuNjAwaC0yLjgwMHonLz48L2c+PGcgZmlsbD0iIzM5N0E5QSI+PGNpcmNsZSBjeD0nMTkuNzAwJyBjeT0nMTYuODAwJyByPScxLjUwMCcvPjwvZz48L3N2Zz4=", logo-format: "svg", logo-kind: "mark", cover: false)
-#let (mdpdf, title-block, sec-heading, step-body, bullet-list, num-list, task-list, icode, imath, marked, struck, tag, url-text, link-note, note, inline-image, cell-image, missing-ref, file-ref, callout, code-block, md-table, figure-image, figure-diagram, display-math, quote-block, hrule, note-embed, margin-note, lesson-row, lesson-qa, summary-row, note-again, note-sep, lead-in, signature, ref-target, xref, anchor, jump, orient, kbd, uline, toc, cover-page) = make(theme, chrome: chrome)
+#let chrome = (locator: [notes], series: [vault], author: "Neo", watermark: none, logo: bytes("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><g fill=\"#6F5547\"><path d='M3 2h2.800v7H3z'/></g><g fill=\"#6F5547\"><path d='M3 10.700h2.800v3.200H3z'/></g><g fill=\"#397A9A\"><circle cx='4.400' cy='17' r='1.500'/></g><g fill=\"#6F5547\"><path d='M8.100 5h2.800v3.200H8.100z'/></g><g fill=\"#6F5547\"><path d='M8.100 9.900h2.800v8.600H8.100z'/></g><g fill=\"#397A9A\"><circle cx='9.500' cy='21.500' r='1.500'/></g><g fill=\"#6F5547\"><path d='M13.200 2h2.800v5.200h-2.800z'/></g><g fill=\"#6F5547\"><path d='M13.200 8.900h2.800v2.600h-2.800z'/></g><g fill=\"#397A9A\"><circle cx='14.600' cy='14.700' r='1.500'/></g><g fill=\"#6F5547\"><path d='M18.300 4h2.800v9.600h-2.800z'/></g><g fill=\"#397A9A\"><circle cx='19.700' cy='16.800' r='1.500'/></g></svg>"), logo-format: "svg", logo-kind: "mark", cover: false)
+#let (mdpdf, title-block, sec-heading, step-body, bullet-list, num-list, task-list, icode, imath, marked, struck, tag, long-word, url-note, url-text, link-note, note, inline-image, cell-image, missing-ref, file-ref, callout, code-block, md-table, figure-image, figure-diagram, display-math, quote-block, hrule, note-embed, margin-note, lesson-row, lesson-qa, summary-row, note-again, note-sep, lead-in, signature, ref-target, xref, anchor, jump, orient, kbd, uline, toc, cover-page) = make(theme, chrome: chrome)
 #show: mdpdf
 #title-block([Obsidian components], subtitle: [Every element mdpdf sets, beside the Markdown that produces it], date: [2 November 2026])
 
@@ -588,9 +588,9 @@
 
 #sec-heading(5, num: none, keep: true)[Fifth level]
 
-#sec-heading(6, num: none, keep: true)[Sixth level]
-
-The slowest task read 9\.1 GB of shuffle data, #strong[forty times] the median, while #emph[nothing else] on the node was #emph[#strong[busy]]\. #struck[Executor memory] was not the cause\; #marked[the partition was]\. The fix touched #icode("spark.sql.adaptive") only and took #imath("S = n_{max}/\\bar n") from 76 to 3\. Background is in Adaptive Query Execution #tag("spark"), and every threshold is in the #link-note("https://spark.apache.org/docs/latest/sql-performance-tuning.html")[tuning guide]#note-sep()#note("mdpdf-fn-2")[Ordinary footnotes and link footnotes share one numbering\.], with defaults for 3\.5\. Hidden
+#sec-heading(6, notes: [#note("mdpdf-url-1")[#url-note("https://spark.apache.org/docs/latest/sql-performance-tuning.html")]#note("mdpdf-fn-2")[Ordinary footnotes and link footnotes share one numbering\.]], first: [
+The slowest task read 9\.1 GB of shuffle data, #strong[forty times] the median, while #emph[nothing else] on the node was #emph[#strong[busy]]\. #struck[Executor memory] was not the cause\; #marked[the partition was]\. The fix touched #icode("spark.sql.adaptive") only and took #imath("S = n_{max}/\\bar n") from 76 to 3\. Background is in Adaptive Query Execution #tag("spark"), and every threshold is in the #link-note("https://spark.apache.org/docs/latest/sql-performance-tuning.html", key: "mdpdf-url-1")[tuning guide]#note-sep()#note-again("mdpdf-fn-2"), with defaults for 3\.5\. Hidden
+], num: none, keep: true)[Sixth level]
 
 #sec-heading(2, num: none, keep: true, toc: [Lists and tasks])[Lists and tasks]
 
@@ -617,6 +617,8 @@ Nested quotes add a rule\.
 #sec-heading(2, num: none, keep: true, toc: [Blocks])[Blocks]
 
 #note-embed("Spark shuffle basics › Exchange")[
+
+
 An exchange is the boundary between two stages\. Every row is hashed on the shuffle key and written to the partition that hash selects, so rows with the same key always meet on the same executor\.
 
 #sec-heading(4, num: none, keep: false)[Why it costs]

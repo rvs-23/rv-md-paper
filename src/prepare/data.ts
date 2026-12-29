@@ -7,6 +7,8 @@ export interface EmbedData {
   path?: string;
   label?: string;
   tree?: Root;
+  /** The heading of an embedded section, which doesn't print. */
+  heading?: string;
   naturalPx?: number;
   /** Typst is told an image is SVG; it can't tell by itself after a long comment. */
   svg?: boolean;

@@ -238,6 +238,43 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
     }
   });
 
+  it.each([
+    ["cornell", "CITE this.[^a] A second line of text follows here."],
+    ["cornell", "> [!tip] Tip\n> A claim to CITE.[^a]"],
+    ["cornell", "| A | B |\n|---|---|\n| CITE[^a] | 1 |\n| x | 2 |\n| y | 3 |"],
+    ["note", "Text that has to CITE a [page](https://example.com/SOURCE)."],
+    ["note", "- CITE[^a]\n- Another point"],
+  ])("a footnote stays on the page of its line (%s: %s)", async (type, text) => {
+    // Around the end of a page, one length in every few used to leave the footnote behind.
+    const lengths = Array.from({ length: 9 }, (_, i) => 16 + i);
+    const apart = await Promise.all(lengths.map(async (n) => {
+      const filler = Array.from({ length: n }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const all = await words(`# T\n\n## One\n\n${filler}\n\n## Two\n\n${text}\n\n[^a]: SOURCE of it.\n`, { type });
+      const page = (w: string) => all.find((x) => x.w.includes(w))!.page;
+      return page("CITE") === page("SOURCE") ? null : n;
+    }));
+    expect(apart.filter((n) => n !== null)).toEqual([]);
+  });
+
+  it.each(["", "[^a]"])("two headings in a row stay with the text under them (note: '%s')", async (cite) => {
+    const lengths = Array.from({ length: 12 }, (_, i) => 14 + i);
+    const apart = await Promise.all(lengths.map(async (n) => {
+      const filler = Array.from({ length: n }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const table = "| A | B |\n|---|---|\n| x | 1 |\n| y | 2 |\n| z | 3 |";
+      const all = await words(`# T\n\n${filler}\n\n## Upper\n\n### Middle${cite}\n\n#### Lower\n\n${table}\n\n[^a]: Source.\n`);
+      const page = (w: string) => all.find((x) => x.w.startsWith(w))!.page;
+      return new Set(["Upper", "Middle", "Lower", "x"].map(page)).size === 1 ? null : n;
+    }));
+    expect(apart.filter((n) => n !== null)).toEqual([]);
+  });
+
+  it("a word longer than the line breaks: in the title, a heading, text and a list", async () => {
+    const long = "Donaudampfschifffahrtsgesellschaft".repeat(4);
+    const all = await words(`# ${long}\n\n## ${long}\n\nText ${long}\n\n- ${long}\n\n> [!note] ${long}\n> ${long}\n`);
+    // Typst 0.14 counts the invisible break after the last letter: about 3 pt in a title.
+    for (const x of all) expect(x.x1, x.w).toBeLessThanOrEqual(right + 4);
+  });
+
   it("a row in a table with pictures never splits across two pages", async () => {
     const text = `${"One sentence about this screen that takes some room. ".repeat(10)}Lastword`;
     for (let lines = 19; lines <= 25; lines++) {

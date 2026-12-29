@@ -155,7 +155,9 @@ describe("headings, embeds and front matter", () => {
   it("a footnote in a ### heading renders once", async () => {
     const r = await render("# T\n\n### Heading with note[^1]\n\nText.\n\n[^1]: The note.\n");
     expect(r.warnings).toEqual([]);
-    expect(r.typst).not.toContain("#note-again(");
+    // Defined once, where the heading reserves its room, and cited once.
+    expect(r.typst.match(/#note\(/g)).toHaveLength(1);
+    expect(r.typst.match(/#note-again\(/g)).toHaveLength(1);
   });
 
   it("two embedded notes keep their footnotes apart", async () => {

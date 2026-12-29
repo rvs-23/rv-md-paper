@@ -115,7 +115,7 @@ describe.skipIf(!hasPoppler)("contents, cover and watermark", () => {
 describe("logo", () => {
   it("--logo embeds the image; a missing logo warns", async () => {
     const ok = await build("# T\n", { logo: PNG }, {}, false);
-    expect(ok.typst).toMatch(/logo: "iVBOR[A-Za-z0-9+/=]+", logo-format: "png"/);
+    expect(ok.typst).toMatch(/logo: bytes\(json\(bytes\("\[137,80,78,71,[\d,]+\]"\)\)\), logo-format: "png"/);
     const missing = await build("---\nlogo: nope.png\n---\n# T\n", {}, {}, false);
     expect(missing.warnings.some((w) => w.startsWith("logo not found"))).toBe(true);
   });

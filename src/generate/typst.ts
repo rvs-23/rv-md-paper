@@ -31,8 +31,8 @@ export interface DocMeta {
   badMath?: Map<string, string>;
 }
 
-/** A picture's path from the vault root, or its bytes in base64 when it is outside; and its format. */
-interface Picture { path?: string; data?: string; format: string }
+/** A picture's path from the vault root, its bytes in base64 when it is outside, or SVG source; and its format. */
+interface Picture { path?: string; data?: string; svg?: string; format: string }
 
 interface Ctx {
   o: Options;
@@ -63,9 +63,16 @@ interface Ctx {
   noted: Set<string>;
   /** Inside a footnote: the link addresses it prints after its text. */
   footUrls: string[] | null;
+  /**
+   * While set, footnotes are collected here and the text only refers to them. The
+   * template defines them where it reserves room for a block that must stay whole.
+   */
+  early: string[] | null;
   /** Label prefix for footnotes; each embedded note gets its own so labels never collide. */
   fnScope: string;
   embeds: number;
+  /** Links whose address is a footnote defined elsewhere. */
+  links: number;
   expanding: Set<string>;
   warnings: string[];
   /** Inside a table cell, inline code may break after `.`, `_` and `/`. */
@@ -98,7 +105,7 @@ const MM_PER_PT = 25.4 / 72;
 /** Functions lib.typ's make() returns; the generated document binds each by name. */
 export const TEMPLATE_FUNCS = [
   "mdpdf", "title-block", "sec-heading", "step-body", "bullet-list", "num-list", "task-list", "icode", "imath",
-  "marked", "struck", "tag", "url-text", "link-note", "note", "inline-image", "cell-image", "missing-ref", "file-ref", "callout",
+  "marked", "struck", "tag", "long-word", "url-note", "url-text", "link-note", "note", "inline-image", "cell-image", "missing-ref", "file-ref", "callout",
   "code-block", "md-table", "figure-image", "figure-diagram", "display-math", "quote-block", "hrule",
   "note-embed", "margin-note", "lesson-row", "lesson-qa", "summary-row", "note-again", "note-sep", "lead-in", "signature",
   "ref-target", "xref", "anchor", "jump", "orient", "kbd", "uline", "toc", "cover-page",
@@ -109,14 +116,14 @@ export function generate(tree: Root, o: Options, tokens: Tokens, meta: DocMeta, 
   const ctx: Ctx = {
     o, badMath: meta.badMath ?? new Map(), formulas, anchors: new Map(), anchorCount: 0, jumps: new Set(), tokens, fig: 0, code: 0, footnotes: new Map(), listDepth: 0, calloutDepth: 0, embedDepth: 0, section: 0,
     widthMm: bodyWidthMm(tokens, o, o.orientation), orient: o.orientation,
-    cueMm: page.cue, inCue: false, noted: new Set(), footUrls: null, fnScope: "mdpdf-fn", embeds: 0, expanding: new Set(), warnings, inTable: false, headerNotes: null, row: 0, tables: 0, eq: 0, ids: new Set(), containerDepth: 0, sectionNums: null, knownIds: collectIds(tree), signed: undefined,
+    cueMm: page.cue, inCue: false, noted: new Set(), early: null, footUrls: null, fnScope: "mdpdf-fn", embeds: 0, links: 0, expanding: new Set(), warnings, inTable: false, headerNotes: null, row: 0, tables: 0, eq: 0, ids: new Set(), containerDepth: 0, sectionNums: null, knownIds: collectIds(tree), signed: undefined,
   };
   collectFootnotes(tree, ctx);
   const titleAnchor = meta.title && meta.titleIsHeading ? `#anchor(${str(anchorFor(inlinePlain(meta.title), ctx))})` : "";
   collectAnchors(tree, ctx);
 
   const theme = resolveTheme(tokens, o);
-  const picture = (p: Picture | undefined): string => (p?.path ? `read(${str(p.path)}, encoding: none)` : p ? str(p.data!) : "none");
+  const picture = (p: Picture | undefined): string => (p?.path ? `read(${str(p.path)}, encoding: none)` : p?.svg ? `bytes(${str(p.svg)})` : p ? bytesOut(p.data!) : "none");
   const chrome = [
     `locator: ${optContent(meta.locator)}`, `series: ${optContent(meta.series)}`, `author: ${o.author ? str(o.author) : "none"}`,
     `watermark: ${o.watermark ? str(o.watermark) : "none"}`, `logo: ${picture(meta.logo)}`, `logo-format: ${meta.logo ? str(meta.logo.format) : "none"}`,
@@ -144,6 +151,11 @@ export function generate(tree: Root, o: Options, tokens: Tokens, meta: DocMeta, 
   // A link can come before its heading, so unused anchors go once everything is set.
   const linked = (title + "\n" + body + "\n").replace(/#anchor\("([^"]+)"\)/g, (a, label: string) => (ctx.jumps.has(label) ? a : ""));
   return head.join("\n") + linked;
+}
+
+/** Base64 as Typst bytes. Source can't hold raw bytes, and Typst reads a JSON list fastest. */
+function bytesOut(base64: string): string {
+  return `bytes(json(bytes("[${Buffer.from(base64, "base64").join(",")}]")))`;
 }
 
 function optContent(s: string | undefined): string {
@@ -214,12 +226,20 @@ function blocksOut(nodes: RootContent[], ctx: Ctx): string {
       continue;
     }
     if (n.type === "heading") {
+      const step = ctx.o.type === "note" && n.depth === 3 && stepNumber(n);
+      const held = ctx.o.type === "note" && !step && !nested(ctx) ? headingAndStart(n, nodes.slice(i + 1), ctx, rule) : null;
+      if (held) {
+        out.push(held.out);
+        rule = false;
+        i += held.taken;
+        continue;
+      }
       out.push(heading(n, ctx, rule));
       rule = false;
       // Default layout: content under a numbered `### 4. Step` hangs at the numeral
       // column, up to the next heading or orientation run. A page break inside it is
       // ignored, as in other containers.
-      if (ctx.o.type === "note" && n.depth === 3 && stepNumber(n)) {
+      if (step) {
         const stops = (m: RootContent) =>
           (m.type === "heading" && m.depth <= 3) || isDirective(m, "landscape") || isDirective(m, "portrait");
         let j = i + 1;
@@ -410,6 +430,29 @@ function plainHead(h: Heading, ctx: Ctx, keepStep = true): string {
 
 const marked = (o: Options): boolean => o.headings === "mark" || o.headings === "fills";
 
+/**
+ * A note's heading, with the short block after it when one of them has a footnote: all
+ * of that stays on one page. `taken` is how many of the blocks after the heading it holds.
+ */
+function headingAndStart(h: Heading, after: RootContent[], ctx: Ctx, rule: boolean): { out: string; taken: number } {
+  const notes: string[] = [];
+  ctx.early = notes;
+  const head = heading(h, ctx, rule);
+  const next = after[0];
+  const holds = next && !isPageBreak(next) && !isDirective(next, "landscape") && !isDirective(next, "portrait") && next !== ctx.signed;
+  const taken = holds && next.type !== "table" && shortStart([next], ctx) ? 1 : 0;
+  const from = notes.length;
+  const first = blocksOut(after.slice(0, taken), ctx);
+  ctx.early = null;
+  if (notes.length === from) return { out: `${withArg(head, notesArg(notes))}${first ? `\n\n${first}` : ""}`, taken };
+  return { out: withArg(head, `${notesArg(notes)}, first: [\n${first}\n]`), taken };
+}
+
+/** Adds an argument to a `#sec-heading(…)[…]` call, before its title. */
+function withArg(call: string, arg: string): string {
+  return arg ? call.replace(/^#sec-heading\(\d/, (m) => m + arg) : call;
+}
+
 function heading(h: Heading, ctx: Ctx, rule = false): string {
   const { num, body } = headingParts(h, ctx);
   // `#` after the title, and levels past 6, fold into the nearest real level. In a
@@ -499,7 +542,7 @@ function mermaid(c: Code, ctx: Ctx): string {
   if (!d.svg) return code({ ...c, value: c.value, lang: "text", meta: 'lang-label="Mermaid"', data: undefined }, ctx);
   const n = ++ctx.fig;
   const caption = d.title ? `[${captionOut(d.title, ctx)}]` : "none";
-  if (d.pdf) return `#figure-diagram(${n}, ${str(d.pdf)}, caption: ${caption}, format: "pdf")`;
+  if (d.pdf) return `#figure-diagram(${n}, ${bytesOut(d.pdf)}, caption: ${caption}, format: "pdf")`;
   return `#figure-diagram(${n}, ${str(d.svg)}, caption: ${caption})`;
 }
 
@@ -559,7 +602,11 @@ function table(tb: Table, ctx: Ctx): string {
     ctx.warnings.push(`${name} is likely too wide ${where} at ${T.floorSize} pt: it prints as one card per row`);
   }
   ctx.inTable = true;
+  const pictures = mins.map((_, x) => x).filter((x) => tb.children.slice(1).some((r) => r.children[x] && cellPicture(r.children[x].children)));
   const headerNotes: string[] = [];
+  // A short table moves whole, and its footnotes with it.
+  const outer = ctx.early;
+  if (tb.children.length - 1 < T.wholeBelowRows && !pictures.length) ctx.early ??= headerNotes;
   const rows = tb.children.map((r, y) => {
     const cells = r.children.slice(0, cols).map((cell) => {
       ctx.headerNotes = y === 0 ? headerNotes : null;
@@ -571,10 +618,10 @@ function table(tb: Table, ctx: Ctx): string {
     return `(${cells.join(", ")},)`;
   });
   ctx.inTable = false;
-  const pictures = mins.map((_, x) => x).filter((x) => tb.children.slice(1).some((r) => r.children[x] && cellPicture(r.children[x].children)));
+  ctx.early = outer;
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const pairs = (list: Map<string, string>[]) => list.map((m) => `(${[...m].map(([k, w]) => `(${str(k)}, ${str(w)})`).join(", ")}${m.size === 1 ? "," : ""})`).join(", ");
-  return `#md-table((${align.map((a) => str(a)).join(", ")},), (${mins.map(r1).join(", ")},), (${rows.join(", ")},), words: (${pairs(longest)},), can-flip: ${canFlip}${headerNotes.length ? `, notes: [${headerNotes.join("")}]` : ""}${pictures.length ? `, pictures: (${pictures.join(", ")},)` : ""})`;
+  return `#md-table((${align.map((a) => str(a)).join(", ")},), (${mins.map(r1).join(", ")},), (${rows.join(", ")},), words: (${pairs(longest)},), can-flip: ${canFlip}${notesArg(headerNotes)}${pictures.length ? `, pictures: (${pictures.join(", ")},)` : ""})`;
 }
 
 /** A table cell that holds only a picture, which then gets the cell's width; null for any other cell. */
@@ -687,7 +734,11 @@ function signatureOut(body: RootContent[], ctx: Ctx): string {
 /** The lesson summary band; only lessonBody emits it, at the top level. */
 function summaryRow(n: RootContent, ctx: Ctx): string {
   const kids = n.type === "callout" ? n.children : directiveParts(n as unknown as Directive).body;
-  return `#summary-row(${str(labelFor(ctx.tokens, ctx.o.lang, "summary"))})[\n${inContainer(ctx, () => blocksOut(kids, ctx))}\n]`;
+  const notes: string[] = [];
+  ctx.early = notes;
+  const body = inContainer(ctx, () => blocksOut(kids, ctx));
+  ctx.early = null;
+  return `#summary-row(${str(labelFor(ctx.tokens, ctx.o.lang, "summary"))}${notesArg(notes)})[\n${body}\n]`;
 }
 
 function embed(e: EmbedNode, ctx: Ctx): string {
@@ -708,14 +759,19 @@ function embed(e: EmbedNode, ctx: Ctx): string {
   ctx.noted = new Set();
   ctx.fnScope = `mdpdf-fn-e${++ctx.embeds}`;
   collectFootnotes(d.tree, ctx);
+  // A section comes without its heading, so a link to that leads to the embed.
+  const top = d.heading ? `#anchor(${str(anchorFor(d.heading, ctx))})\n\n` : "";
   collectAnchors(d.tree, ctx);
   // Embedded headings drop one level.
   const kids = d.tree.children.map((k) => (k.type === "heading" ? { ...k, depth: Math.min(k.depth + 1, 6) as Heading["depth"] } : k));
-  const body = blocksOut(kids.filter((k) => k.type !== "footnoteDefinition"), ctx);
+  const body = top + blocksOut(kids.filter((k) => k.type !== "footnoteDefinition"), ctx);
   Object.assign(ctx, saved);
   ctx.embedDepth--;
   return `#note-embed(${str(d.label ?? e.target)})[\n${body}\n]`;
 }
+
+/** The most characters a lesson row's first block has when it moves on whole: about five lines. */
+const SHORT_START = 400;
 
 interface Row {
   kind: "row" | "qa" | "summary" | "break" | "orient";
@@ -836,6 +892,8 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
       out.push(orientOut(r.directive!, ctx, (kids) => lessonBody(kids, ctx)));
       continue;
     }
+    const notes: string[] = [];
+    ctx.early = notes;
     if (r.kind === "qa") {
       const a = r.answer!;
       const label = labelFor(ctx.tokens, ctx.o.lang, a.title ? inlinePlain(a.title) : "answer");
@@ -845,14 +903,19 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
       ctx.calloutDepth++;
       const answer = cueOut(a.children, ctx);
       ctx.calloutDepth--;
-      out.push(`#lesson-qa(id: ${++ctx.row}, ${str(r.num!)}, ${str(label)}, [\n${answer}\n])[\n${qBody}\n]`);
+      ctx.early = null;
+      out.push(`#lesson-qa(id: ${++ctx.row}, ${str(r.num!)}, ${str(label)}, [\n${answer}\n]${notesArg(notes)})[\n${qBody}\n]`);
       continue;
     }
     const sectionHead = carry?.heading ? headingParts(carry.heading, ctx).body : null;
     const head = r.heading ? headingParts(r.heading, ctx).body : null;
     const question = r.ask ? `question: [${inContainer(ctx, () => cueOut([r.ask!], ctx))}], ` : "";
     const cues = r.cues.map((c) => `[\n${inContainer(ctx, () => cueOut(c, ctx))}\n]`).join(", ");
-    const body = blocksOut(r.body, ctx);
+    // A short start of the text moves on with the row, so its footnotes do too.
+    const first = shortStart(r.body, ctx);
+    const start = blocksOut(r.body.slice(0, first), ctx);
+    ctx.early = null;
+    const body = [start, blocksOut(r.body.slice(first), ctx)].filter(Boolean).join("\n\n");
     const section = carry ? `section: [${sectionHead ?? ""}], section-num: ${carry.num ? str(carry.num) : "none"}, ` : "";
     // The running head repeats the section name on later pages; its copy carries no footnotes.
     const runFrom = carry?.heading ?? (r.level === 2 ? r.heading : null);
@@ -862,11 +925,28 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
     const toc = `${carry?.heading ? `section-toc: [${plainHead(carry.heading, ctx, numbers)}], ` : ""}${r.heading ? `head-toc: [${plainHead(r.heading, ctx, numbers || r.level !== 2)}], ` : ""}`;
     carry = null;
     out.push(
-      `#lesson-row(id: ${++ctx.row}, ${section}${run}${toc}level: ${r.level}, num: ${r.num ? str(r.num) : "none"}, head: ${head !== null ? `[${head}]` : "none"}, ${question}cues: (${cues}${r.cues.length === 1 ? "," : ""}))[\n${body}\n]`,
+      `#lesson-row(id: ${++ctx.row}, ${section}${run}${toc}level: ${r.level}, num: ${r.num ? str(r.num) : "none"}, head: ${head !== null ? `[${head}]` : "none"}, ${question}cues: (${cues}${r.cues.length === 1 ? "," : ""})${notes.length && first ? `, first: ${first}` : ""}${notesArg(notes)})[\n${body}\n]`,
     );
   }
   return out.join("\n\n");
 }
+
+/**
+ * How many blocks at the start of a lesson row it can take to the next page whole: a
+ * short block, or an intro line and its short table. None when the start is long, since
+ * moving that would leave a gap, or when it is a heading, which goes with what follows.
+ */
+function shortStart(body: RootContent[], ctx: Ctx): number {
+  const [a, b] = body;
+  if (!a || a.type === "heading" || a.type === "thematicBreak") return 0;
+  const start = b && introducesTable(a, b, ctx) ? [a, b] : [a];
+  const short = (n: RootContent) =>
+    n.type === "table" ? n.children.length - 1 < ctx.tokens.component.table.wholeBelowRows : inlinePlain([n as PhrasingContent]).length <= SHORT_START;
+  return start.every(short) ? start.length : 0;
+}
+
+/** Collected footnotes as an argument for the template, or nothing. */
+const notesArg = (notes: string[]): string => (notes.length ? `, notes: [${notes.join("")}]` : "");
 
 /** A margin note that is a question: one paragraph without a term, ending in a question mark. */
 function asked(d: Directive): Paragraph | null {
@@ -973,16 +1053,31 @@ function groupTags(nodes: PhrasingContent[]): PhrasingContent[] {
 
 const XREF = /\[@((?:fig|eq):[\w.-]+)\]/g;
 
+/** Long enough to be wider than a line: in a title that takes about 30 letters. */
+const LONG_WORD = /[^\s"'“”‘’()[\]]{24,}/g;
+
+/** Plain text as markup. A table cell and a cue break their long words themselves. */
+function wordsOut(value: string, ctx: Ctx): string {
+  if (ctx.inTable || ctx.inCue) return escapeMarkup(keepUnits(value));
+  let out = "";
+  let last = 0;
+  for (const m of value.matchAll(LONG_WORD)) {
+    out += escapeMarkup(keepUnits(value.slice(last, m.index))) + `#long-word(${str(m[0])})`;
+    last = m.index + m[0].length;
+  }
+  return out + escapeMarkup(keepUnits(value.slice(last)));
+}
+
 /** Text with `[@fig:x]` / `[@eq:y]` cross-references resolved by the template. */
 function textOut(value: string, ctx: Ctx): string {
   let out = "";
   let last = 0;
   for (const m of value.matchAll(XREF)) {
     if (!ctx.knownIds.has(m[1]!)) ctx.warnings.push(`cross-reference [@${m[1]}] has no target: it prints as written`);
-    out += escapeMarkup(keepUnits(value.slice(last, m.index))) + `#xref(${str(m[1]!)})`;
+    out += wordsOut(value.slice(last, m.index), ctx) + `#xref(${str(m[1]!)})`;
     last = m.index! + m[0].length;
   }
-  return out + escapeMarkup(keepUnits(value.slice(last)));
+  return out + wordsOut(value.slice(last), ctx);
 }
 
 export function inline(input: PhrasingContent[], ctx: Ctx): string {
@@ -1006,10 +1101,10 @@ export function inline(input: PhrasingContent[], ctx: Ctx): string {
  * header, narrow cue) may carry over.
  */
 function footnoteBody(def: FootnoteDefinition, ctx: Ctx): string {
-  const saved = { widthMm: ctx.widthMm, inCue: ctx.inCue, listDepth: ctx.listDepth, calloutDepth: ctx.calloutDepth, inTable: ctx.inTable, headerNotes: ctx.headerNotes };
+  const saved = { widthMm: ctx.widthMm, inCue: ctx.inCue, listDepth: ctx.listDepth, calloutDepth: ctx.calloutDepth, inTable: ctx.inTable, headerNotes: ctx.headerNotes, early: ctx.early };
   // Twice the number column leaves room for three-digit numbers, which widen it.
   const widthMm = bodyWidthMm(ctx.tokens, ctx.o, ctx.orient) - 2 * space(ctx, ctx.tokens.component.footnote.numberColumn);
-  Object.assign(ctx, { widthMm, inCue: false, listDepth: 0, calloutDepth: 0, inTable: false, headerNotes: null });
+  Object.assign(ctx, { widthMm, inCue: false, listDepth: 0, calloutDepth: 0, inTable: false, headerNotes: null, early: null });
   const urls: string[] = [];
   ctx.footUrls = urls;
   const body = inContainer(ctx, () =>
@@ -1052,6 +1147,12 @@ function inlineNode(n: PhrasingContent, ctx: Ctx): string {
         ctx.footUrls.push(n.url);
         return `#link(${str(n.url)})[#uline[${text}]]`;
       }
+      const elsewhere = ctx.early ?? ctx.headerNotes;
+      if (elsewhere) {
+        const key = `mdpdf-url-${++ctx.links}`;
+        elsewhere.push(`#note(${str(key)})[#url-note(${str(n.url)})]`);
+        return `#link-note(${str(n.url)}, key: ${str(key)})[${text}]`;
+      }
       return `#link-note(${str(n.url)})[${text}]`;
     }
     case "footnoteReference": {
@@ -1064,8 +1165,9 @@ function inlineNode(n: PhrasingContent, ctx: Ctx): string {
       ctx.expanding.add(n.identifier);
       const body = footnoteBody(def, ctx);
       ctx.expanding.delete(n.identifier);
-      if (ctx.headerNotes) {
-        ctx.headerNotes.push(`#note(${str(key)})[${body}]`);
+      const elsewhere = ctx.early ?? ctx.headerNotes;
+      if (elsewhere) {
+        elsewhere.push(`#note(${str(key)})[${body}]`);
         return `#note-again(${str(key)})`;
       }
       return `#note(${str(key)})[${body}]`;

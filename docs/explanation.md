@@ -82,7 +82,7 @@ It branches like a tree turned upside down, so it's called a **syntax tree**, an
 
 Markdown has no `==highlight==`, callouts, tags or embeds. Obsidian added them. `mdpdf` turns them into four extra kinds of branch: highlight, callout, tag and embed. The next steps don't need to know that Obsidian exists.
 
-- **Comments** (`%%`), block ids (`^id`) and leftover Pandoc attributes (`{#id}`) go before parsing. Code is left alone, and so is `$$` maths, where `x ^2` is a superscript.
+- **Comments** (`%%`), block ids (`^id`) and leftover Pandoc attributes (`{#id}`) go before parsing. Code is left alone, and so is `$$` maths, where `x ^2` is a superscript. A comment that opens in a formula can't reach outside it, or it could hide the text up to the next formula.
 - **Callouts** are quotes whose first line is `[!type]`. The `-` for a folded one is kept, because a fold marks a lesson's answer.
 - **A link to another note** keeps only its text, because a PDF has no vault to link into. `[[#Heading]]` points inside the note, so it becomes a real link.
 
@@ -148,6 +148,7 @@ This is called **keep with next**.
 - Callouts, figures, short tables and the summary use it with their own height, so they stay whole.
 - A block taller than a page starts where it stands and splits. Moving it would only leave a gap.
 - On A5 the invisible block is 51 points tall.
+- Footnotes go into it too. Typst places a footnote before it knows that its heading has to move on, and then leaves it behind. But a block that can't be split takes its footnotes along. So the footnotes of a heading, and of a short block under it, are written inside the invisible block, and the text only shows their numbers.
 - A label, or a line ending in a colon, uses Typst's own "sticky" blocks, which stay on the page of whatever follows.
 
 </details>

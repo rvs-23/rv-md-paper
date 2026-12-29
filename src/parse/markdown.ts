@@ -106,6 +106,7 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     // Strip comments outside code spans, possibly spanning lines.
     let res = "";
     let i = 0;
+    let formulaEnds = inMath !== null;
     while (i < line.length) {
       if (inComment) {
         const end = line.indexOf("%%", i);
@@ -123,6 +124,19 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
         res += line.slice(i, stop);
         i = stop;
         continue;
+      }
+      // A `%%` in a formula never opens a comment that would reach outside it.
+      if (formulaEnds || (line[i] === "$" && line[i - 1] !== "\\")) {
+        const whole = formulaEnds ? null : ONE_LINE_FORMULA.exec(line.slice(i))?.[0];
+        const opens = !formulaEnds && !whole && line.startsWith("$$", i) && /^(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)*$/.test(line.slice(0, i));
+        if (formulaEnds || whole || opens) {
+          const close = line.indexOf("$$", i);
+          const stop = whole ? i + whole.length : formulaEnds && close >= 0 ? close + 2 : line.length;
+          formulaEnds = false;
+          res += formulaComments(line.slice(i, stop), !!whole);
+          i = stop;
+          continue;
+        }
       }
       if (line.startsWith("%%", i)) {
         if (literal?.line === at && literal.col === i) res += "%%";
@@ -143,11 +157,13 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     // `$$` inside a code span is text, not a maths fence.
     let dollars = 0;
     outsideCode(res, (part) => ((dollars += (part.match(/\$\$/g) ?? []).length), part));
-    if (!inMath && !dollars) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
     if (dollars % 2) {
       const opensLine = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*\$\$/.test(bare);
       inMath = inMath === "block" ? null : opensLine ? "block" : inMath ? null : "inline";
     }
+    // A `$$` that nothing closes before the paragraph ends is text.
+    const stray = inMath === "inline" && !closesLater(lines, at);
+    if (!inMath || stray) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
     // Pandoc-style attributes: most are dropped. `{.pagebreak}`, `{.landscape}` and
     // `{.portrait}` on a `##`–`######` heading stay on the heading for headingClasses
     // to read from the parsed tree. `{#fig:x}` / `{#eq:y}` ids become marker comments
@@ -202,6 +218,31 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     return preprocess(src, warnings, opened);
   }
   return out.join("\n");
+}
+
+/** A formula that starts and ends on one line, at the start of the text. */
+const ONE_LINE_FORMULA = /^(?:\$\$(?:[^$\\]|\\.)+\$\$|\$(?![\s$])(?:[^$\\]|\\.)*(?<!\s)\$(?![\d$]))/;
+
+/**
+ * A formula, or one line of it, without its `%%comments%%`. LaTeX reads what is left of
+ * a `%%` as a comment to the end of the line. On one line that would cut the formula,
+ * so there it prints.
+ */
+function formulaComments(tex: string, oneLine: boolean): string {
+  const parts: string[] = [""];
+  for (const [t] of tex.matchAll(/\\[\s\S]|%%|[\s\S]/g)) {
+    if (t === "%%") parts.push("");
+    else parts[parts.length - 1] += t;
+  }
+  const unclosed = parts.length % 2 === 0;
+  const last = unclosed ? parts.pop()! : "";
+  return parts.filter((_, i) => i % 2 === 0).join("") + (unclosed ? (oneLine ? "\\%\\%" : "%%") + last : "");
+}
+
+/** Whether a `$$` follows in the lines after `at`, before a blank one. */
+function closesLater(lines: string[], at: number): boolean {
+  for (let i = at + 1; i < lines.length && lines[i]!.replace(/[>\s]/g, "") !== ""; i++) if (lines[i]!.includes("$$")) return true;
+  return false;
 }
 
 const PAGE_CLASSES = [".pagebreak", ".landscape", ".portrait"];
