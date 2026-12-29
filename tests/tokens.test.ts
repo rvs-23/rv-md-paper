@@ -25,7 +25,7 @@ describe("tokens", () => {
   });
 
   it("the template hard-codes no colour", () => {
-    const lib = readFileSync(fileURLToPath(new URL("typst/packages/local/mdpdf/0.1.0/lib.typ", root)), "utf8");
+    const lib = readFileSync(fileURLToPath(new URL("assets/typst/local/mdpdf/0.1.0/lib.typ", root)), "utf8");
     // Any colour constructor, a hex literal, or one of Typst's named colours.
     const code = lib.replace(/\/\/.*$/gm, "");
     expect(code).not.toMatch(/\b(?:rgb|luma|cmyk|oklab|oklch|color\.(?:linear-rgb|hsl|hsv))\(|#[0-9A-Fa-f]{3,8}\b/);

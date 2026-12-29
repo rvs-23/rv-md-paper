@@ -44,8 +44,8 @@ Typst draws the header, footer and logo from the page's background, which only k
 
 The same note and flags give the same bytes on the same setup. This matters when you compare renders, run regression tests, or commit PDFs. The setup is the Typst version and, for diagrams, the mermaid-cli and Chrome versions: a different Typst can lay out text differently, and a different Chrome can measure diagram text differently. Everything else is fixed by the project itself:
 
-- **Fonts are bundled.** Typst runs with system fonts off. Static TTFs live in `fonts/`, so a different machine cannot substitute a different face.
-- **Packages are vendored.** The maths package (mitex) is in `typst/packages`. Typst gets a private empty package cache and never goes online.
+- **Fonts are bundled.** Typst runs with system fonts off. Static TTFs live in `assets/fonts/`, so a different machine cannot substitute a different face.
+- **Packages are vendored.** The maths package (mitex) is in `assets/typst`. Typst gets a private empty package cache and never goes online.
 - **The timestamp is fixed.** PDF creation time is `0`, or `SOURCE_DATE_EPOCH` if you set it.
 - **Mermaid is made repeatable.** When `mmdc` is installed as an npm package, diagrams draw with the bundled fonts loaded into Chrome before measuring, so text widths do not depend on the machine. The fallback path, which runs the `mmdc` binary, measures with system fonts and is less repeatable. Random ids, such as git commit hashes, are replaced with stable ones, and the SVG is cleaned the same way every time. A test checks two runs are byte-identical.
 
@@ -53,7 +53,7 @@ The same note and flags give the same bytes on the same setup. This matters when
 
 I drew the design in a separate project, my design system. Its library, `rv-design-tokens`, holds the finished values: colours, font names, the size and line height of each kind of text, page margins and the small marks. If I typed those numbers into this repo as well, the two would drift apart with the first correction. So the library is a dependency, installed from the packed copy in `vendor/`.
 
-The package doesn't cover everything a Markdown note can hold. `tokens/tokens.json` has the rest, such as the space between blocks, table rules and Mermaid sizes. `src/look.ts` joins the two for each document. The template reads only the result, so the diagrams and the page cannot disagree, and a test fails if the template contains a colour literal.
+The package doesn't cover everything a Markdown note can hold. `assets/tokens.json` has the rest, such as the space between blocks, table rules and Mermaid sizes. `src/look.ts` joins the two for each document. The template reads only the result, so the diagrams and the page cannot disagree, and a test fails if the template contains a colour literal.
 
 `--paper-bg` and `--font` are separate flags because colour and type are separate choices: the package has three papers and two sets of faces, and any pair works. A lesson page is different. Its column width and large sizes were drawn for one design, so `cornell` keeps them under every paper and font.
 

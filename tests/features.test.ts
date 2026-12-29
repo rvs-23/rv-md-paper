@@ -158,7 +158,8 @@ describe.skipIf(!hasPoppler)("landscape", () => {
   for (const [name, path] of Object.entries(SAMPLES)) {
     if (name.startsWith("mermaid")) continue;
     it(`--orientation landscape sets every page landscape with no overlapping text: ${name}`, async () => {
-      const p = await prepare(path, { orientation: "landscape" }, null);
+      // A watermark lies behind the text on purpose, so its letters would count as overlaps.
+      const p = await prepare(path, { orientation: "landscape", watermark: "" }, null);
       const pdf = join(mkdtempSync(join(dir, "land-")), "out.pdf");
       await compile(p.typst, p.root, pdf);
       const ps = pages(pdf);

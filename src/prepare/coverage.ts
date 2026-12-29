@@ -6,7 +6,7 @@ let ranges: [number, number][] | null = null;
 
 /** Loaded on first use so runs that never call `uncovered` skip the read. */
 function load(): [number, number][] {
-  ranges ??= JSON.parse(readFileSync(fileURLToPath(new URL("../../fonts/coverage.json", import.meta.url)), "utf8"));
+  ranges ??= JSON.parse(readFileSync(fileURLToPath(new URL("../../assets/fonts/coverage.json", import.meta.url)), "utf8"));
   return ranges!;
 }
 

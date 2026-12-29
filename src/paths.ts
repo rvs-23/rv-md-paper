@@ -3,5 +3,5 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = fileURLToPath(new URL("..", import.meta.url));
-export const FONTS_DIR = join(REPO, "fonts");
-export const PACKAGES_DIR = join(REPO, "typst", "packages");
+export const FONTS_DIR = join(REPO, "assets", "fonts");
+export const PACKAGES_DIR = join(REPO, "assets", "typst");

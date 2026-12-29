@@ -2,7 +2,7 @@
 
 I write my notes and lessons in Obsidian, and I want them to look good on paper. `mdpdf` turns a Markdown note into a PDF in my own design system, with Typst doing the typesetting.
 
-![A note, a Cornell lesson and a page of charts on brown paper](docs/assets/pages.png)
+![A note, a Cornell lesson and a page of charts on brown paper](docs/pages.png)
 
 Two types of page:
 
@@ -33,7 +33,7 @@ The first value is the default. Every flag also works in front matter, such as `
 | `--cover` | switch | A cover page. |
 | `--watermark` | text | Large light text across every page. |
 
-The colours, sizes and marks come from my design system. Its library, `rv-design-tokens`, is packed in `vendor/`, and `npm install` installs it from there. The fonts are in `fonts/`.
+The colours, sizes and marks come from my design system. Its library, `rv-design-tokens`, is packed in `vendor/`, and `npm install` installs it from there. The fonts are in `assets/fonts/`.
 
 Also: landscape pages for wide tables, page breaks, cross-references to figures and equations, and symbols and emoji (in one ink colour). See the [how-to guides](docs/how-to.md).
 

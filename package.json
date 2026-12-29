@@ -17,7 +17,8 @@
     "test": "MDPDF_MMDC=/nonexistent vitest run",
     "test:browser": "vitest run tests/mermaid.test.ts tests/chart.test.ts",
     "test:all": "vitest run",
-    "samples": "tsx scripts/samples.ts"
+    "samples": "tsx scripts/samples.ts",
+    "picture": "tsx scripts/picture.ts"
   },
   "author": "Rishav Sharma",
   "license": "MIT",
@@ -41,11 +42,9 @@
     "vitest": "^5.1.0"
   },
   "files": [
+    "assets",
     "bin",
     "dist",
-    "docs",
-    "fonts",
-    "tokens",
-    "typst"
+    "docs"
   ]
 }

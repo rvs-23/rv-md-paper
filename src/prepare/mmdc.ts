@@ -93,7 +93,7 @@ export function hasComplexScript(svg: string): boolean {
 
 const WEIGHTS: Record<string, number> = { Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 };
 
-/** Upright TTFs in fonts/<dir>/, as faces of `family`. */
+/** Upright TTFs in assets/fonts/<dir>/, as faces of `family`. */
 function facesIn(dir: string, family: string, unicodeRange?: string): Face[] {
   const path = join(FONTS_DIR, dir);
   if (!existsSync(path)) return [];
@@ -104,7 +104,7 @@ function facesIn(dir: string, family: string, unicodeRange?: string): Face[] {
 }
 
 /**
- * Upright TTFs for the look's two families, from fonts/<kebab-name>/. With
+ * Upright TTFs for the look's two families, from assets/fonts/<kebab-name>/. With
  * `complex`, the look's Devanagari and Kannada faces join both families for
  * their scripts only, so Mermaid measures those letters with the faces that
  * print them rather than whatever the system falls back to.

@@ -371,10 +371,10 @@ Design values come from two places.
 | Source | Holds |
 |---|---|
 | The library `rv-design-tokens` | The three papers and their colours, fonts, print sizes, margins, header and footer positions, corner radius, rules, the small marks and the name logos. |
-| `tokens/tokens.json` | What the package doesn't have: spacing, the page sizes and margins of a note, table rules, callout groups, Mermaid sizes and font metrics. Also the narrower side column of a lesson, until the package has it. |
+| `assets/tokens.json` | What the package doesn't have: spacing, the page sizes and margins of a note, table rules, callout groups, Mermaid sizes and font metrics. Also the narrower side column of a lesson, until the package has it. |
 
 `src/look.ts` joins them for each document, and adds the few lesson spacings that are shares of the type size. The result goes to the Typst theme (`src/theme.ts`) and to the Mermaid colours and sizes (`src/convert.ts`). The syntax theme for code is made there too.
 
-The template, `typst/packages/local/mdpdf/0.1.0/lib.typ`, hard-codes no colour. A test enforces that.
+The template, `assets/typst/local/mdpdf/0.1.0/lib.typ`, hard-codes no colour. A test enforces that.
 
-Fonts are bundled in `fonts/`, as static TTFs built by `scripts/build-fonts.py`. Typst runs with system fonts off.
+Fonts are bundled in `assets/fonts/`, as static TTFs built by `scripts/build-fonts.py`. Typst runs with system fonts off.

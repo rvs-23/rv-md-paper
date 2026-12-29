@@ -1,6 +1,6 @@
 /**
  * mdast → Typst markup. Every construct becomes a call to a template function in
- * typst/packages/local/mdpdf/0.1.0/lib.typ; this module decides structure (figures, lesson rows,
+ * assets/typst/local/mdpdf/0.1.0/lib.typ; this module decides structure (figures, lesson rows,
  * numbering), the template decides looks.
  */
 import type {
