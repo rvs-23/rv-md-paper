@@ -248,6 +248,14 @@ npm run samples
 
 This prints 20 PDFs into `samples/`: notes and lessons on every paper, with every kind of content. Look through them after a change to the design. The list is in `scripts/samples.ts`.
 
+## Update the picture in the README
+
+```sh
+npm run picture
+```
+
+This prints `docs/pages.png` again with the code as it is now. Run it in every pull request that changes how a page looks, and commit the new picture. If nothing changed, the file stays the same. The three pages are listed in `scripts/picture.ts`.
+
 ## Update the maths package
 
 mitex is a copy in `assets/typst/preview/mitex/<version>`, so Typst never downloads it. To update it, put the new version's folder there in place of the old one, then change the version in `lib.typ`, `src/render.ts` and `src/generate/latex.ts`. Run `npm test` on every Typst version the workflow lists: a new mitex can use symbol names that an older Typst doesn't have.
