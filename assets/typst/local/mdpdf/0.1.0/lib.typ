@@ -1,6 +1,6 @@
 // mdpdf template. A generated document calls `make(theme)` and destructures the
 // returned functions; every value comes from the theme, which src/theme.ts
-// makes from tokens/tokens.json and rv-design-tokens. Nothing here hard-codes a
+// makes from assets/tokens.json and rv-design-tokens. Nothing here hard-codes a
 // colour or size.
 //
 // Two page styles share these functions: a note (one column) and a Cornell lesson

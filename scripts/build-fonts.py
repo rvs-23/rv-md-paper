@@ -4,15 +4,15 @@
 Downloads sources from google/fonts into a cache outside the repo, pins every
 variable axis with fontTools varLib.instancer, rewrites the name table by hand
 (Typst selects by family + weight + style, and instancer's own renaming needs
-STAT), and writes static TTFs plus OFL.txt to fonts/<family-slug>/, then
+STAT), and writes static TTFs plus OFL.txt to assets/fonts/<family-slug>/, then
 metrics.json and coverage.json.
 
 Sources come from pinned commits, and every downloaded file is checked against the
-SHA-256 recorded in fonts/sources.json, so a rebuild uses exactly the same inputs.
+SHA-256 recorded in assets/fonts/sources.json, so a rebuild uses exactly the same inputs.
 To move to newer upstream fonts, change the commits and run with --update-sources.
 
 Run: uv run --with fonttools==4.68.0 python scripts/build-fonts.py
-     MDPDF_FONTS_OUT=/tmp/fonts ... builds elsewhere, to compare with fonts/.
+     MDPDF_FONTS_OUT=/tmp/fonts ... builds elsewhere, to compare with assets/fonts/.
 """
 import hashlib
 import json
@@ -32,8 +32,8 @@ from fontTools.ttLib.tables import otTables
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = Path(os.environ.get("MDPDF_FONTS_OUT", ROOT / "fonts"))
-SOURCES = ROOT / "fonts" / "sources.json"
+OUT = Path(os.environ.get("MDPDF_FONTS_OUT", ROOT / "assets" / "fonts"))
+SOURCES = ROOT / "assets" / "fonts" / "sources.json"
 CACHE = Path.home() / ".cache" / "rv-md-paper-fonts"
 GOOGLE_FONTS_REV = "c30b221beb0c1da59d563feb91ec8656a1fa972a"
 TYPST_ASSETS_REV = "94dcb990edb36311ef85162baa26e4a8205e0bf0"
@@ -115,7 +115,7 @@ def download(base, folder, name, rev):
         urllib.request.urlretrieve(url, dest)
     digest = sha256(dest)
     if not UPDATE and recorded.get(key) != digest:
-        sys.exit(f"{key}: hash {digest} is not the one in fonts/sources.json; run with --update-sources to accept it")
+        sys.exit(f"{key}: hash {digest} is not the one in assets/fonts/sources.json; run with --update-sources to accept it")
     seen[key] = digest
     return dest
 

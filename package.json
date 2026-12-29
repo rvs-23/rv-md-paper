@@ -41,11 +41,9 @@
     "vitest": "^5.1.0"
   },
   "files": [
+    "assets",
     "bin",
     "dist",
-    "docs",
-    "fonts",
-    "tokens",
-    "typst"
+    "docs"
   ]
 }

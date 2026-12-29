@@ -11,7 +11,7 @@ import type { MermaidLook } from "./mermaid.js";
 import { FONTS_DIR } from "../paths.js";
 import { drawChart } from "./chart.js";
 
-/** Families Typst can resolve from fonts/; anything else in an SVG is dropped. */
+/** Families Typst can resolve from assets/fonts/; anything else in an SVG is dropped. */
 export const BUNDLED_FAMILIES = [
   "Google Sans Code", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible Mono", "Anek Latin",
 ];
@@ -800,7 +800,7 @@ function setViewBoxY(svg: string, top: number, bottom: number): string {
   return setViewBox(svg, (vb) => [vb[0]!, top, vb[2]!, bottom - top]);
 }
 
-/** Advance width of one character of a mono family, in em (fonts/metrics.json). */
+/** Advance width of one character of a mono family, in em (assets/fonts/metrics.json). */
 function monoEm(family: string): number {
   try {
     const m = JSON.parse(readFileSync(join(FONTS_DIR, "metrics.json"), "utf8")) as Record<string, number>;

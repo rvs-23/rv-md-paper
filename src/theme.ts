@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 import type { Tokens } from "./look.js";
 import type { Options } from "./options.js";
 
-export const TOKENS_PATH = fileURLToPath(new URL("../tokens/tokens.json", import.meta.url));
+export const TOKENS_PATH = fileURLToPath(new URL("../assets/tokens.json", import.meta.url));
 
 // The token file is the design contract: its type is the file's own shape, so a
 // renamed or missing token fails the type-check wherever it is read.
-export type TokenFile = typeof import("../tokens/tokens.json", { with: { type: "json" } });
+export type TokenFile = typeof import("../assets/tokens.json", { with: { type: "json" } });
 export type { Tokens };
 
 export function loadTokens(): TokenFile {

@@ -208,7 +208,7 @@ mdpdf note.md --typst             # writes note.typ
 mdpdf note.md --typst -o out.typ
 ```
 
-Use it to debug layout. The Typst imports the `mdpdf` package from `typst/packages`.
+Use it to debug layout. The Typst imports the `mdpdf` package from `assets/typst`.
 
 ## Update design tokens
 
@@ -219,7 +219,7 @@ npm install ./vendor/rv-design-tokens-<version>.tgz
 npm test
 ```
 
-The values that only `mdpdf` has, such as spacing and Mermaid sizes, are in `tokens/tokens.json`. Edit that file and run `npm test`.
+The values that only `mdpdf` has, such as spacing and Mermaid sizes, are in `assets/tokens.json`. Edit that file and run `npm test`.
 
 ## Run the tests
 
@@ -250,4 +250,4 @@ This prints 20 PDFs into `samples/`: notes and lessons on every paper, with ever
 
 ## Update the maths package
 
-mitex is a copy in `typst/packages/preview/mitex/<version>`, so Typst never downloads it. To update it, put the new version's folder there in place of the old one, then change the version in `lib.typ`, `src/render.ts` and `src/generate/latex.ts`. Run `npm test` on every Typst version the workflow lists: a new mitex can use symbol names that an older Typst doesn't have.
+mitex is a copy in `assets/typst/preview/mitex/<version>`, so Typst never downloads it. To update it, put the new version's folder there in place of the old one, then change the version in `lib.typ`, `src/render.ts` and `src/generate/latex.ts`. Run `npm test` on every Typst version the workflow lists: a new mitex can use symbol names that an older Typst doesn't have.
