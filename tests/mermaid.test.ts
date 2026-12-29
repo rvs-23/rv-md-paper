@@ -413,6 +413,23 @@ describe.skipIf(!render)("mermaid-cli render", () => {
     for (const label of ["launch 116", "done · 4 s"]) expect(texts(seq!).filter((t) => t === label)).toHaveLength(1);
   });
 
+  it("keeps a long arrow label whole at the edge, and a loop's label beside the loop", async () => {
+    const [branch, loop] = (await svgs([
+      "flowchart TD\n  A --> B\n  A -- \"a very long reason that stands at the right edge\" --> C",
+      "flowchart LR\n  A --> B\n  B -- \"a label on a loop that goes around\" --> B",
+    ], look)) as string[];
+    /** The drawing's right edge, and the right and left edges of its last label. */
+    const edges = (svg: string) => {
+      const box = /viewBox="([^"]+)"/.exec(svg)![1]!.split(" ").map(Number);
+      const m = [...svg.matchAll(/<g class="edgeLabel" transform="translate\(([-\d.]+), [-\d.]+\)"><g class="label" data-id="[^"]+" transform="translate\(([-\d.]+), [-\d.]+\)"><g>(?:<rect class="background"[^>]*\/>)?<rect class="halo" x="([-\d.]+)"[^>]*? width="([\d.]+)"/g)].at(-1)!;
+      const x = Number(m[1]) + Number(m[2]) + Number(m[3]);
+      return { right: box[0]! + box[2]!, start: x, end: x + Number(m[4]) };
+    };
+    for (const svg of [branch!, loop!]) expect(edges(svg).end - look.haloPx).toBeLessThanOrEqual(edges(svg).right);
+    // The loop reaches 146 px; its label starts right after it.
+    expect(edges(loop!).start).toBeLessThan(175);
+  });
+
   it("matches every key rewrite on the fixtures, so a Mermaid upgrade can't silently skip one", async () => {
     rewriteHits.clear();
     await svgs([...ALL, ...blocksOf(HOSTILE)], look);

@@ -165,7 +165,7 @@ Warnings go to stderr, prefixed `mdpdf: warning:` or `typst:`. They do not chang
 
 ### Tables
 
-GFM tables with column alignment. A heavy rule runs above and below, a thin one under the head, and none between rows. Heads print as written, and a long one wraps at its spaces rather than widening its column. Column widths follow content length, and a short column gets its whole width first, so its cells stay on one line beside a long text. Tables with more than five columns use a smaller size.
+GFM tables with column alignment. A heavy rule runs above and below, a thin one under the head, and none between rows. Heads print as written, and a long one wraps at its spaces rather than widening its column. Column widths follow content length, and a short column gets its whole width first, so its cells stay on one line beside a long text. When that leaves one column with most of the text and little room, it gets more, if the table becomes clearly shorter. A picture alone in a cell gets the width of the cell. Tables with more than five columns use a smaller size.
 
 ### Code
 
@@ -200,14 +200,14 @@ A paragraph that holds only an image, `![caption](path)` or `![[path]]`, becomes
 - Without a width, a raster image uses its own pixel width at 96 px per inch (the same rate as `|n`), capped at the column. Small images are not enlarged.
 - A figure never exceeds the page height. It scales down to fit.
 - Formats: PNG, JPEG, GIF, SVG, WebP.
-- An image in a line of text sets 1 em tall, with no caption.
+- An image in a line of text sets 1 em tall, with no caption. Alone in a table cell, it prints at its own width or the cell's, whichever is smaller, and up to a third of the page tall.
 - Not found: `↳ target` in grey, plus a warning. Remote URL, or a damaged or truncated image file (PNG, GIF and WebP are checked block by block and JPEG up to its image data; an SVG must be well-formed XML with an `svg` root in the SVG namespace): same. So is an image that passes those checks but that Typst still can't decode, such as an SVG with an unquoted attribute or no size: each image is drawn once before the note builds.
 
 </details>
 
 ### Maths
 
-`$x^2$` inline and `$$x^2$$` display, in LaTeX through the vendored mitex package. Display maths is centred and numbered `(1)`, `(2)`. `$$` on one line, alone in its paragraph, is display maths. A single `$$` in the middle of a line prints as text.
+`$x^2$` inline and `$$x^2$$` display, in LaTeX through the vendored mitex package. Display maths is centred and numbered `(1)`, `(2)`. A formula wider than its column shrinks to fit beside its number. `$$` on one line, alone in its paragraph, is display maths. A single `$$` in the middle of a line prints as text.
 
 <details>
 <summary>When a dollar sign is money, and formulas that fail</summary>
@@ -422,14 +422,14 @@ Headings stay with their text, and pictures, callouts and short tables stay whol
 - A lesson row needs room for its whole side column; a question row stays whole.
 - A `---` just before a heading moves with it and is dropped when the heading starts a page. Any other `---` that lands at a page top is not drawn. In a lesson, a `---` closing a section is not drawn: the next section marks the break.
 - Callouts, figures, summaries and code blocks under 12 lines move whole to the next page rather than split. A block taller than a page splits where it starts, since moving it would only leave a gap.
-- Code of 12 lines or more splits across pages. Each new page repeats the strip, with `continued` (or `· continued` after a title).
+- Code of 12 lines or more splits across pages, and starts only where at least 4 lines fit. Each new page repeats the strip, with `continued` (or `· continued` after a title).
 - A figure taller than a page scales down.
 - Footnotes sit at the foot of the page that cites them.
 - A table's longest words may take at most 80% of the width; past that its text shrinks, down to 6.5 pt, so the wordiest columns get the rest.
 - A table that can't be read in portrait (its words don't fit even at 6.5 pt, or a row would be taller than 90% of a page) moves to a landscape page of its own if it fits there, taking the heading and intro line just before it. The page after it returns to portrait. Inside callouts, lists and lessons no page can start, so this step is skipped.
 - A table that doesn't fit in landscape either prints as one card per row: the row's name in bold, then each header beside its cell. A single row taller than a page prints as a card on its own, and the table resumes after it with its header.
 - A paragraph of up to 300 characters straight before a table introduces it and stays on the table's page.
-- A table with fewer than 9 body rows moves whole to the next page. A longer one starts only where its header and first 3 rows fit, then breaks between rows, and the header repeats.
+- A table with fewer than 9 body rows moves whole to the next page. A longer one starts only where its header and first 3 rows fit, then breaks between rows, and the header repeats. A table with pictures always breaks between rows.
 
 </details>
 

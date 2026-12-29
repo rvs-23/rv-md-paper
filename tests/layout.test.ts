@@ -1,7 +1,7 @@
 // Pagination promises, checked from positions the template records in debug mode.
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepare } from "../src/convert.js";
@@ -169,6 +169,73 @@ describe.skipIf(!hasPoppler)("wide tables", () => {
       expect(overlaps(join(sub, "out.pdf"))).toEqual([]);
     });
   }
+});
+
+describe.skipIf(!hasPoppler)("what fits on a page", () => {
+  /** Every word of a note's PDF with its page and edges, in pt. */
+  const words = async (md: string, flags: Record<string, string> = {}) => {
+    const sub = mkdtempSync(join(dir, "fit-"));
+    writeFileSync(join(sub, "note.md"), md);
+    const p = await prepare(join(sub, "note.md"), flags, null);
+    const out = join(sub, "out.pdf");
+    await compile(p.typst, p.root, out);
+    return execFileSync("pdftotext", ["-bbox", out, "-"], { encoding: "utf8" }).split("</page>").flatMap((page, i) =>
+      [...page.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]*)<\/word>/g)]
+        .map((m) => ({ page: i + 1, x0: +m[1]!, y: +m[2]!, x1: +m[3]!, w: m[4]! })));
+  };
+  const pt = 72 / 25.4;
+  const left = tokens.page.A4.side * pt;
+  const right = (tokens.page.A4.width - tokens.page.A4.side) * pt;
+
+  it.each(["anek", "atkinson"])("every line has the same height, whatever script is in it (%s)", async (font) => {
+    const all = await words("# T\n\nline one  \nline मराठी हिन्दी  \nline ಕೂತ್ಕೊಳ್ಳಿ ಕನ್ನಡ  \nline ❗ sign  \nline `code` here  \nline six\n", { font });
+    const y = all.filter((x) => x.w === "line").map((x) => x.y);
+    expect(y).toHaveLength(6);
+    for (let i = 1; i < y.length; i++) expect(y[i]! - y[i - 1]!, `line ${i + 1}`).toBeCloseTo(y[1]! - y[0]!, 1);
+  });
+
+  it("a formula wider than the page shrinks to fit beside its number", async () => {
+    const long = Array.from({ length: 14 }, (_, i) => `f_{${i}}`).join(" \\times ");
+    const all = await words(`# T\n\n$$\\text{Start} = ${long} \\times \\text{End}$$\n`);
+    const at = (w: string) => all.find((x) => x.w.includes(w))!;
+    expect(at("Start").x0).toBeGreaterThanOrEqual(left - 1);
+    expect(at("(1)").x1).toBeLessThanOrEqual(right + 1);
+    expect(at("End").x1).toBeLessThan(at("(1)").x0);
+  });
+
+  it("the column with the most text gets the most room", async () => {
+    // Many points, each as short as the other cells: only together are they long.
+    const notes = Array.from({ length: 12 }, (_, i) => `Point ${i} is about as long as a cell`).join("<br>");
+    const row = `| Embassy Springs front parcel, row house | Devanahalli, off the airport road | From 4.60 all in, one listing | ${notes} |`;
+    const all = await words(`# T\n\n| Project | Area | Price | Notes |\n|---|---|---|---|\n${row}\n${row}\n`);
+    const x = ["Project", "Area", "Price", "Notes"].map((w) => all.find((a) => a.w === w)!.x0);
+    const widths = [...x.slice(1), right].map((e, i) => e - x[i]!);
+    for (const w of widths.slice(0, 3)) expect(widths[3]!).toBeGreaterThan(w * 1.5);
+  });
+
+  it("a long code block starts with several lines, never one at the foot of a page", async () => {
+    const code = "```yaml\n" + Array.from({ length: 20 }, (_, i) => `key${i}: 1`).join("\n") + "\n```";
+    for (let lines = 22; lines <= 30; lines++) {
+      const all = await words(`# T\n\n${Array.from({ length: lines }, (_, i) => `Filler ${i}.`).join("\n\n")}\n\n${code}\n`);
+      const keys = all.filter((x) => /^key\d/.test(x.w));
+      expect(keys.filter((x) => x.page === keys[0]!.page).length, `${lines} filler lines`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("a picture alone in a table cell is as wide as the cell; one in a sentence stays small", async () => {
+    const pic = join(process.cwd(), "examples/images/circle-of-fifths.png");
+    const sub = mkdtempSync(join(dir, "pic-"));
+    writeFileSync(join(sub, "pic.png"), readFileSync(pic));
+    writeFileSync(join(sub, "note.md"), "# T\n\n| One | Two |\n|---|---|\n| ![](pic.png) | some ![](pic.png) text |\n");
+    const p = await prepare(join(sub, "note.md"), {}, null);
+    const out = join(sub, "out.pdf");
+    await compile(p.typst, p.root, out);
+    // Printed width in pt: pixels over the resolution pdfimages reports.
+    const sizes = execFileSync("pdfimages", ["-list", out], { encoding: "utf8" }).split("\n").slice(2).filter((l) => / image /.test(l))
+      .map((l) => l.trim().split(/\s+/)).map((c) => (Number(c[3]) / Number(c[12])) * 72);
+    expect(Math.max(...sizes)).toBeGreaterThan((right - left) * 0.3);
+    expect(Math.min(...sizes)).toBeLessThan(20);
+  });
 });
 
 describe.skipIf(!hasPoppler)("lists in cues", () => {

@@ -98,7 +98,7 @@ const MM_PER_PT = 25.4 / 72;
 /** Functions lib.typ's make() returns; the generated document binds each by name. */
 export const TEMPLATE_FUNCS = [
   "mdpdf", "title-block", "sec-heading", "step-body", "bullet-list", "num-list", "task-list", "icode", "imath",
-  "marked", "struck", "tag", "url-text", "link-note", "note", "inline-image", "missing-ref", "file-ref", "callout",
+  "marked", "struck", "tag", "url-text", "link-note", "note", "inline-image", "cell-image", "missing-ref", "file-ref", "callout",
   "code-block", "md-table", "figure-image", "figure-diagram", "display-math", "quote-block", "hrule",
   "note-embed", "margin-note", "lesson-row", "lesson-qa", "summary-row", "note-again", "note-sep", "lead-in", "signature",
   "ref-target", "xref", "anchor", "jump", "orient", "kbd", "uline", "toc", "cover-page",
@@ -563,7 +563,7 @@ function table(tb: Table, ctx: Ctx): string {
   const rows = tb.children.map((r, y) => {
     const cells = r.children.slice(0, cols).map((cell) => {
       ctx.headerNotes = y === 0 ? headerNotes : null;
-      const body = inline(cell.children, ctx);
+      const body = (y > 0 ? cellPicture(cell.children) : null) ?? inline(cell.children, ctx);
       ctx.headerNotes = null;
       return `[${body}]`;
     });
@@ -571,9 +571,24 @@ function table(tb: Table, ctx: Ctx): string {
     return `(${cells.join(", ")},)`;
   });
   ctx.inTable = false;
+  const pictures = mins.map((_, x) => x).filter((x) => tb.children.slice(1).some((r) => r.children[x] && cellPicture(r.children[x].children)));
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const pairs = (list: Map<string, string>[]) => list.map((m) => `(${[...m].map(([k, w]) => `(${str(k)}, ${str(w)})`).join(", ")}${m.size === 1 ? "," : ""})`).join(", ");
-  return `#md-table((${align.map((a) => str(a)).join(", ")},), (${mins.map(r1).join(", ")},), (${rows.join(", ")},), words: (${pairs(longest)},), can-flip: ${canFlip}${headerNotes.length ? `, notes: [${headerNotes.join("")}]` : ""})`;
+  return `#md-table((${align.map((a) => str(a)).join(", ")},), (${mins.map(r1).join(", ")},), (${rows.join(", ")},), words: (${pairs(longest)},), can-flip: ${canFlip}${headerNotes.length ? `, notes: [${headerNotes.join("")}]` : ""}${pictures.length ? `, pictures: (${pictures.join(", ")},)` : ""})`;
+}
+
+/** A table cell that holds only a picture, which then gets the cell's width; null for any other cell. */
+function cellPicture(cell: PhrasingContent[]): string | null {
+  const kids = cell.filter((n) => n.type !== "text" || n.value.trim());
+  const [n] = kids;
+  if (kids.length !== 1 || !n) return null;
+  if (n.type === "image") {
+    const d = (n.data ?? {}) as ImageData;
+    return d.path ? `#cell-image(${imageOut(d.path, d.svg)}, width-px: ${d.width ?? d.naturalPx ?? "none"})` : null;
+  }
+  const e = n as unknown as EmbedNode & { data?: EmbedData };
+  if (e.type !== "embed" || e.data?.kind !== "image") return null;
+  return `#cell-image(${imageOut(e.data.path!, e.data.svg)}, width-px: ${e.size ?? e.data.naturalPx ?? "none"})`;
 }
 
 function calloutLook(kind: string, ctx: Ctx): string {

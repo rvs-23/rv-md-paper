@@ -510,7 +510,8 @@ function mergeTspans(svg: string): string {
 
 /**
  * Move edge labels off the line, as the design draws them: above a horizontal
- * run, beside a vertical one, with no background box.
+ * run, beside a vertical one, with no background box. A label can then reach
+ * past the drawing's edge, which `growToText` moves out.
  */
 function liftEdgeLabels(svg: string, look: MermaidLook): string {
   const points = new Map<string, Array<{ x: number; y: number }>>();
@@ -535,18 +536,25 @@ function liftEdgeLabels(svg: string, look: MermaidLook): string {
     const y = num(cy);
     // The segment nearest the label decides which side it moves to.
     let best = { d: Infinity, dx: 1, dy: 0 };
+    // Where the line is at the label's height. Mermaid centres most labels on it,
+    // but stands the label of a loop beside the loop already.
+    let line = { d: Infinity, x };
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i - 1]!;
       const r = pts[i]!;
       const d = Math.hypot((p.x + r.x) / 2 - x, (p.y + r.y) / 2 - y);
       if (d < best.d) best = { d, dx: r.x - p.x, dy: r.y - p.y };
+      if (p.y !== r.y && (p.y - y) * (r.y - y) <= 0) {
+        const at = p.x + ((y - p.y) / (r.y - p.y)) * (r.x - p.x);
+        if (Math.abs(at - x) < line.d) line = { d: Math.abs(at - x), x: at };
+      }
     }
     const ry = num(attr(rect, "y"));
     const rx = num(attr(rect, "x"));
     // Mermaid's label box carries padding under the glyphs; let that overlap the line.
     const [nx, ny] = Math.abs(best.dx) >= Math.abs(best.dy)
       ? [0, -gap - (ry + h) + look.flowchart.labelOverlapPx]
-      : [gap - rx, num(ty)];
+      : [line.x - x + gap - rx, num(ty)];
     hit("liftEdgeLabels");
     return `${a}${round(nx)}, ${round(ny)}${b}`;
   });
@@ -1115,11 +1123,17 @@ export function finishSvg(svg: string, source: string, look: MermaidLook): strin
     .replace(/<[^>]+>/g, (tag) => tag.replace(/\sdata-points="[^"]*"/g, ""))
     .replace(/IconifyId[0-9a-f]+/g, (id) => icons.get(id) ?? (icons.set(id, `IconifyId${icons.size}`), `IconifyId${icons.size - 1}`));
 
-  // Natural size from the viewBox, so 1 px lands as 0.75 pt in Typst. The box
-  // grows to whole points: Typst's PNG export draws an SVG from a texture of
-  // whole pixels, and at a fractional size it drops a row and a column of it,
-  // cutting through any glyph there (PDF output is unaffected).
-  return out.replace(/<svg\b[^>]*>/, (tag) => {
+  return naturalSize(out, kind);
+}
+
+/**
+ * Give an SVG its natural size from the viewBox, so 1 px lands as 0.75 pt in Typst.
+ * The box grows to whole points: Typst's PNG export draws an SVG from a texture of
+ * whole pixels, and at a fractional size it drops a row and a column of it,
+ * cutting through any glyph there (PDF output is unaffected).
+ */
+function naturalSize(svg: string, kind: string): string {
+  return svg.replace(/<svg\b[^>]*>/, (tag) => {
     const vb = attr(tag, "viewBox")?.trim().split(/[\s,]+/).map(Number);
     if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) return tag;
     const f = SHRINK[kind] ?? 1;
@@ -1127,6 +1141,20 @@ export function finishSvg(svg: string, source: string, look: MermaidLook): strin
     const t = setAttr(tag.replace(/\s(width|height|style)="[^"]*"/g, ""), "viewBox", [vb[0]!, vb[1]!, w! / f, h! / f].map(round).join(" "));
     return t.replace(/<svg\b/, `<svg width="${round(w!)}" height="${round(h!)}"`);
   });
+}
+
+/** The diagram types whose labels `liftEdgeLabels` moves. */
+export const LIFTED = new Set(["flowchart-v2", "class"]);
+
+/** Move the drawing's edges out to hold all its text, measured in viewBox units; they never move in. */
+export function growToText(svg: string, text: Omit<Halo, "fill"> | null): string {
+  if (!text) return svg;
+  const pad = 2;
+  const grown = setViewBox(svg, ([x, y, w, h]) => {
+    const [left, top] = [Math.min(x!, text.x - pad), Math.min(y!, text.y - pad)];
+    return [left, top, Math.max(x! + w!, text.x + text.width + pad) - left, Math.max(y! + h!, text.y + text.height + pad) - top];
+  });
+  return grown === svg ? svg : naturalSize(grown, diagramKind(svg));
 }
 
 /** Short deterministic hex digest (FNV-1a, salted and repeated to length). */

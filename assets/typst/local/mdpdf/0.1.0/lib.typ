@@ -227,8 +227,10 @@
       fill: c.k0,
       lang: th.lang,
       hyphenate: false,
-      top-edge: "ascender",
-      bottom-edge: "descender",
+      // Fixed, not "ascender" and "descender": those come from each letter's own font,
+      // and Hindi, Kannada and symbol fonts are taller, so their lines stood apart.
+      top-edge: asc * 1em,
+      bottom-edge: -desc * 1em,
       number-type: "lining",
     )
     set par(leading: lead(body), spacing: gap(s.paragraph), justify: false, linebreaks: "optimized")
@@ -499,6 +501,14 @@
   // Between two footnote markers, so 1 and 2 don't read as 12.
   let note-sep() = super(",")
   let inline-image(data, format: auto) = box(height: k.inlineImageHeight, image(data, format: format))
+  // A picture alone in a table cell: its own width, or the cell's when that is less.
+  let cell-image(data, format: auto, width-px: none) = layout(sz => {
+    let own = if width-px == none { measure(image(data, format: format)).width } else { width-px / k.pxPerInch * 1in }
+    let w = calc.min(own, sz.width)
+    let h = measure(image(data, format: format, width: w)).height
+    let most = page-body-now() * k.cellImageMost
+    block(above: 0pt, below: 0pt, if h > most { image(data, format: format, height: most) } else { image(data, format: format, width: w) })
+  })
   let missing-ref(target) = tinted(c.k3, text(size: t.caption.size, th.glyphs.missing + target))
   let file-ref(name) = tinted(c.k3, text(size: t.caption.size, name))
 
@@ -572,7 +582,9 @@
     if n < k.codeWholeBelow {
       block(..outline, breakable: false, above: around(gap(s.block)), below: around(gap(s.block)), strip(none) + panel)
     } else {
-      block(..outline, above: around(gap(s.block)), below: around(gap(s.block)), {
+      // It starts only where its first lines fit, so it never leaves one alone at the foot.
+      need(2 * (ins.at(0) + k.codeStripInset.at(0)) + t.codeTitle.leading + k.codeKeepLines * t.code.leading, above: around(gap(s.block)))
+      block(..outline, above: 0pt, below: around(gap(s.block)), {
         [#metadata(key)]
         table(
           columns: 1fr,
@@ -621,7 +633,7 @@
   // Column widths follow a browser's auto table layout: each column gets at least
   // its longest word (min) and grows toward its one-line width (max). `mins` are
   // the generator's estimates in pt at normal size; narrow tables scale them down.
-  let table-plan(aligns, mins, rows, words, width, page-h) = {
+  let table-plan(aligns, mins, rows, words, width, page-h, pictures: ()) = {
     let n = aligns.len()
     let narrow = n >= k.tableNarrowFrom
     let r = if narrow { (..t.tableText, size: k.tableNarrowSize) } else { t.tableText }
@@ -652,7 +664,8 @@
     let hi0 = range(n).map(x => calc.max(..rows.enumerate().map(((y, row)) => measure(
       if y == 0 { style(head-role, row.at(x)) } else { text(size: r.size / fit, number-width: "tabular", row.at(x)) }
     ).width)) + 0.5pt)
-    let hi = hi0.zip(lo).map(((h, l)) => calc.max(h * fit, l))
+    // A picture asks for its column's equal share at most, so the text beside it has room.
+    let hi = hi0.zip(lo).enumerate().map(((x, (h, l))) => calc.max(if x in pictures { calc.min(h, room / n) } else { h * fit }, l))
     // Its short columns come first: one that needs no more than its share of the
     // room keeps to one line, and leaves the rest to the long ones.
     let long = range(n)
@@ -674,10 +687,38 @@
     } else {
       lo.zip(hi).map(((l, h)) => l + (room - sum-lo) * ((h - l) / (sum-hi - sum-lo)))
     }
-    let row-h(row) = calc.max(..row.enumerate().map(((x, cell)) => if x < widths.len() {
-      measure(block(width: widths.at(x), { set text(size: r.size); set par(leading: lead(r), linebreaks: "simple"); cell })).height
-    } else { 0pt }))
+    let cell-h(widths, x, cell) = measure(block(width: widths.at(x), { set text(size: r.size); set par(leading: lead(r), linebreaks: "simple"); cell })).height
+    let row-h(row) = calc.max(..row.enumerate().map(((x, cell)) => if x < n { cell-h(widths, x, cell) } else { 0pt }))
     let body = rows.slice(1)
+    // Wrapped text: a column with much more of it than the others gets more of the
+    // room, if that makes the table clearly shorter. A cell's text fills about the
+    // same area at any width, so shares are tried on areas, and the best is measured.
+    if pictures.len() == 0 and sum-hi > room and sum-lo < room {
+      let line = r.size * (asc + desc)
+      let areas = body.map(row => row.slice(0, n).enumerate().map(((x, cell)) => {
+        let h = cell-h(widths, x, cell)
+        if h <= line * 1.2 { calc.min(measure(text(size: r.size, cell)).width, widths.at(x)) * (h / 1pt) } else { widths.at(x) * (h / 1pt) }
+      }))
+      let height(ws) = areas.map(a => calc.max(line, ..a.zip(ws).map(((a, w)) => a / w * 1pt))).sum(default: 0pt)
+      let (best, h) = (widths, height(widths))
+      let step = room * 0.02
+      for _ in range(k.tableShareSteps) {
+        let next = none
+        for from in range(n) {
+          if best.at(from) - step < lo.at(from) { continue }
+          for to in range(n) {
+            if to == from { continue }
+            let ws = best.enumerate().map(((x, w)) => if x == from { w - step } else if x == to { w + step } else { w })
+            let nh = height(ws)
+            if nh < h - 0.1pt { (next, h) = (ws, nh) }
+          }
+        }
+        if next == none { break }
+        best = next
+      }
+      let total(ws) = body.map(row => calc.max(..row.slice(0, n).enumerate().map(((x, cell)) => cell-h(ws, x, cell)))).sum(default: 0pt)
+      if best != widths and total(best) < total(widths) * k.tableShareGain { widths = best }
+    }
     let tall = if floored { body.map(_ => true) } else { body.map(row => row-h(row) > k.tableCardRow * page-h) }
     (n: n, r: r, lab: (..head-role, size: head-role.size * fit), floored: floored, widths: widths, tall: tall)
   }
@@ -688,13 +729,14 @@
   // after it with its header.
   // `notes`: footnotes first cited in the header, defined here once and hidden;
   // the header, repeated on each page and in each card, only refers to them.
-  let table-here(aligns, mins, rows, words, notes) = {
+  let table-here(aligns, mins, rows, words, notes, pictures) = {
     let al = aligns.map(a => (left: left, right: right, center: center).at(a))
     // A short table moves whole rather than leave a row or two on another page.
-    let whole = rows.len() - 1 < k.tableWholeBelow
+    // One with pictures splits between its rows, which can be tall.
+    let whole = rows.len() - 1 < k.tableWholeBelow and pictures.len() == 0
     let r0 = if aligns.len() >= k.tableNarrowFrom { (..t.tableText, size: k.tableNarrowSize) } else { t.tableText }
     let b = block(above: if whole { 0pt } else { around(gap(s.block, b: r0)) }, below: around(gap(s.block, a: r0)), width: 100%, layout(sz => {
-      let p = table-plan(aligns, mins, rows, words, sz.width, page-body-now())
+      let p = table-plan(aligns, mins, rows, words, sz.width, page-body-now(), pictures: pictures)
       let (n, r, lab, widths) = (p.n, p.r, p.lab, p.widths)
       // Greedy breaking: in a narrow cell, optimized breaking may accept an overfull line.
       set par(leading: lead(r), spacing: gap(k.tableParagraphGap, a: r, b: r), linebreaks: "simple")
@@ -740,7 +782,7 @@
           let part = (rows.at(0),) + rs
           // Rows that couldn't fit on any page anyway reserve nothing: moving them would
           // only leave a gap.
-          let keep-h = measure(tbl(part.slice(0, calc.min(part.len(), k.tableKeepRows + 1)))).height
+          let keep-h = measure(tbl(part.slice(0, calc.min(part.len(), if pictures.len() > 0 { 2 } else { k.tableKeepRows + 1 })))).height
           if not whole and keep-h <= page-body-now() { need(keep-h, above: if i > 0 { gap(s.block, b: r) } else { 0pt }) }
           tbl(part)
         }
@@ -755,17 +797,18 @@
   // page, gets a landscape page of its own, with `pre` (the heading and intro line
   // just before it) moved there too. Only a table that fits neither way prints as
   // cards. `can-flip` is false inside containers and lessons, where no page can start.
-  let md-table(aligns, mins, rows, words: none, can-flip: false, pre: none, notes: none) = {
-    let here = { if pre != none { pre }; table-here(aligns, mins, rows, words, notes) }
+  // `pictures`: the columns with a cell that holds only a picture, which grows with its column.
+  let md-table(aligns, mins, rows, words: none, can-flip: false, pre: none, notes: none, pictures: ()) = {
+    let here = { if pre != none { pre }; table-here(aligns, mins, rows, words, notes, pictures) }
     if not can-flip or th.orientation != "portrait" { return here }
     context {
       let readable(p) = not p.floored and not p.tall.any(x => x)
-      if flipped.get() or oriented.get() or readable(table-plan(aligns, mins, rows, words, body-w(), page-body-now())) {
+      if flipped.get() or oriented.get() or readable(table-plan(aligns, mins, rows, words, body-w(), page-body-now(), pictures: pictures)) {
         here
       } else {
         let land-w = th.page.height - 2 * th.page.side
         let land-h = th.page.width - th.page.top - th.page.side - 1pt
-        if readable(table-plan(aligns, mins, rows, words, land-w, land-h)) {
+        if readable(table-plan(aligns, mins, rows, words, land-w, land-h, pictures: pictures)) {
           page(flipped: true, background: page-chrome(th.page.height), {
             flipped.update(true)
             here
@@ -814,7 +857,18 @@
     if h > mh { image(b, format: format, height: calc.floor(mh / 1pt) * 1pt) } else { image(b, format: format, width: w2) }
   }))
 
-  let display-math(src) = block(above: around(gap(s.block)), below: around(gap(s.block)), width: 100%, mimath(src, block: true))
+  // A formula wider than its column shrinks to fit beside its number. It is centred
+  // on the column; a wide one, on the room the number leaves, so the block starts the
+  // number's width further left.
+  let display-math(src) = block(above: around(gap(s.block)), below: around(gap(s.block)), width: 100%, layout(sz => {
+    let eq = mimath(src, block: true)
+    let w = measure({ set math.equation(numbering: none); eq }).width
+    let n = counter(math.equation).get().first() + 1
+    let beside = measure(style(t.eqNumber, [(#n)])).width + 0.5em.to-absolute()
+    if w + 2 * beside <= sz.width { return eq }
+    show math.equation.where(block: true): set text(size: t.mathDisplay.size * calc.min(1, (sz.width - beside) / w))
+    pad(left: -beside, eq)
+  }))
 
   // `from`: who said it, smaller and upright under the quote.
   let quote-block(it, from: none) = block(
@@ -997,6 +1051,7 @@
     link-note: link-note,
     note: note,
     inline-image: inline-image,
+    cell-image: cell-image,
     missing-ref: missing-ref,
     file-ref: file-ref,
     callout: callout,

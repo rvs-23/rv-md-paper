@@ -183,6 +183,8 @@ Each `##`, each `###` and each question of the knowledge check. The [reference](
 
 **The fix:** measure. `mdpdf` hands over the longest words of each column, and the template measures them in the font they'll print in. Every column gets at least its longest word. The rest of the width goes to the columns that need it most. A web browser does it the same way.
 
+That still went wrong once. In one of my notes, a column held many short points in each cell. No single line looked long, so the column stayed narrow, and the table ran for 24 pages. So `mdpdf` also tries other widths, and takes them if the table gets clearly shorter.
+
 And if even the longest words don't fit side by side? Then it tries, in this order:
 
 1. Smaller text, down to 6.5 points.
