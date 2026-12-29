@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "MDPDF_MMDC=/nonexistent vitest run",
     "test:browser": "vitest run tests/mermaid.test.ts tests/chart.test.ts",
-    "test:all": "vitest run",
+    "test:all": "vitest run --no-file-parallelism",
     "samples": "tsx scripts/samples.ts",
     "pictures": "tsx scripts/pictures.ts"
   },
