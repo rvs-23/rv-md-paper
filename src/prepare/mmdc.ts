@@ -13,7 +13,7 @@ import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Drawing, MermaidLook, Renderer } from "./mermaid.js";
 import {
-  applyHalos, belowFloor, HALO_MARK as HALO_ATTR, diagramKind, finishSvg, mermaidConfig, printSize, stableGitIds, svgWidth, tighterLook, TIGHTENS, type Halo,
+  applyHalos, belowFloor, growToText, LIFTED, HALO_MARK as HALO_ATTR, diagramKind, finishSvg, mermaidConfig, printSize, stableGitIds, svgWidth, tighterLook, TIGHTENS, type Halo,
 } from "./mermaid-theme.js";
 import { FONTS_DIR } from "../paths.js";
 
@@ -168,6 +168,20 @@ const MEASURE_HALOS = `(mark, paper) => {
     return { x: b.x, y: b.y, width: b.width, height: b.height, fill: hex };
   });
 }`;
+
+/** In the page: the box around all the drawing's text, in viewBox units, or null without text. */
+const MEASURE_TEXT = `(() => {
+  const svg = document.querySelector("svg");
+  const m = svg.getScreenCTM().inverse();
+  let box = null;
+  for (const t of svg.querySelectorAll("text")) {
+    const r = t.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) continue;
+    const a = new DOMPoint(r.left, r.top).matrixTransform(m), b = new DOMPoint(r.right, r.bottom).matrixTransform(m);
+    box = box ? [Math.min(box[0], a.x), Math.min(box[1], a.y), Math.max(box[2], b.x), Math.max(box[3], b.y)] : [a.x, a.y, b.x, b.y];
+  }
+  return box && { x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1] };
+})()`;
 
 /** In the page: wait until every face has loaded. */
 const FONTS_LOADED = `Promise.all([...document.fonts].map(function (f) { return f.load(); })).then(function () { return document.fonts.ready; }).then(function () { return true; })`;
@@ -415,7 +429,7 @@ async function drawPdf(page: Page, svg: string): Promise<string> {
 }
 
 /**
- * Measure the halos of a finished SVG in a page with its fonts, and for Hindi
+ * Measure the halos and the text of a finished SVG in a page with its fonts, and for Hindi
  * or Kannada text also have Chrome draw it as PDF: Typst's SVG text misshapes
  * those scripts, and Chrome's text matches Mermaid's own measurements.
  */
@@ -426,7 +440,8 @@ async function postProcess(browser: Browser, svg: string, look: MermaidLook, fac
     await page.evaluate(installFonts, faces);
     await page.evaluate(FONTS_LOADED);
     const halos = (await page.evaluate(`(${MEASURE_HALOS})(${JSON.stringify(HALO_ATTR)}, ${JSON.stringify(look.paper)})`)) as Array<Halo | null>;
-    const done = applyHalos(svg, halos, look);
+    const text = LIFTED.has(diagramKind(svg)) ? ((await page.evaluate(MEASURE_TEXT)) as Omit<Halo, "fill"> | null) : null;
+    const done = growToText(applyHalos(svg, halos, look), text);
     return hasComplexScript(done) ? { svg: done, pdf: await drawPdf(page, done) } : { svg: done };
   } finally {
     await page.close().catch(() => undefined);
