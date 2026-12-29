@@ -173,8 +173,7 @@ describe.skipIf(!hasPoppler)("wide tables", () => {
 
 describe.skipIf(!hasPoppler)("what fits on a page", () => {
   /** Every word of a note's PDF with its page and edges, in pt. */
-  const words = async (md: string, flags: Record<string, string> = {}) => {
-    const sub = mkdtempSync(join(dir, "fit-"));
+  const words = async (md: string, flags: Record<string, string> = {}, sub = mkdtempSync(join(dir, "fit-"))) => {
     writeFileSync(join(sub, "note.md"), md);
     const p = await prepare(join(sub, "note.md"), flags, null);
     const out = join(sub, "out.pdf");
@@ -203,6 +202,23 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
     expect(at("End").x1).toBeLessThan(at("(1)").x0);
   });
 
+  it("a formula too long to shrink breaks into lines, and still counts", async () => {
+    const sum = Array.from({ length: 80 }, (_, i) => `z_{${i}}`).join("+");
+    const all = await words(`# T\n\n$$${sum}$$\n\n$$\\text{Next}$$ {#eq:n}\n\nSee [@eq:n].\n`);
+    for (const x of all) expect(x.x1, x.w).toBeLessThanOrEqual(right + 1);
+    const y = all.filter((x) => x.w.startsWith("𝑧")).map((x) => x.y);
+    expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(40);
+    const numbers = all.filter((x) => /^\(\d\)/.test(x.w));
+    expect(numbers.map((x) => x.w.slice(0, 3))).toEqual(["(1)", "(2)", "(2)"]);
+  });
+
+  it("a wide matrix can't break, so it shrinks as far as it must", async () => {
+    const cells = Array.from({ length: 9 }, (_, i) => `\\text{Column${i}abc}`).join(" & ");
+    const all = await words(`# T\n\n$$\\begin{pmatrix} ${cells} \\end{pmatrix}$$\n`);
+    const last = all.find((x) => x.w.includes("Column8"))!;
+    expect(last.x1).toBeLessThan(all.find((x) => x.w.includes("(1)"))!.x0);
+  });
+
   it("the column with the most text gets the most room", async () => {
     // Many points, each as short as the other cells: only together are they long.
     const notes = Array.from({ length: 12 }, (_, i) => `Point ${i} is about as long as a cell`).join("<br>");
@@ -219,6 +235,18 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
       const all = await words(`# T\n\n${Array.from({ length: lines }, (_, i) => `Filler ${i}.`).join("\n\n")}\n\n${code}\n`);
       const keys = all.filter((x) => /^key\d/.test(x.w));
       expect(keys.filter((x) => x.page === keys[0]!.page).length, `${lines} filler lines`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("a row in a table with pictures never splits across two pages", async () => {
+    const text = `${"One sentence about this screen that takes some room. ".repeat(10)}Lastword`;
+    for (let lines = 19; lines <= 25; lines++) {
+      const sub = mkdtempSync(join(dir, "row-"));
+      writeFileSync(join(sub, "pic.png"), readFileSync(join(process.cwd(), "examples/images/circle-of-fifths.png")));
+      const filler = Array.from({ length: lines }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const all = await words(`# T\n\n${filler}\n\n| A | B |\n|---|---|\n| ![\\|24](pic.png) | ok |\n| Second | ${text} |\n`, {}, sub);
+      const page = (w: string) => all.find((x) => x.w === w)!.page;
+      expect(page("Lastword"), `${lines} filler lines`).toBe(page("Second"));
     }
   });
 

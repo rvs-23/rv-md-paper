@@ -34,6 +34,11 @@ describe("Obsidian preprocessing", () => {
 });
 
 describe("parseMarkdown", () => {
+  it("reads a formula straight under a callout's title as display maths", () => {
+    const [c] = parseMarkdown("> [!note] Title\n> $$a+b$$\n").children as unknown as { children: { type: string }[] }[];
+    expect(c!.children.map((x) => x.type)).toEqual(["math"]);
+  });
+
   it("turns callouts into callout nodes", () => {
     const t = parseMarkdown("> [!faq]- Why?\n> Because.");
     const c = t.children[0] as { type: string; kind: string; fold: string; title: unknown[]; children: unknown[] };

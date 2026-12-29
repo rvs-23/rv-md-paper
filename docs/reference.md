@@ -207,7 +207,7 @@ A paragraph that holds only an image, `![caption](path)` or `![[path]]`, becomes
 
 ### Maths
 
-`$x^2$` inline and `$$x^2$$` display, in LaTeX through the vendored mitex package. Display maths is centred and numbered `(1)`, `(2)`. A formula wider than its column shrinks to fit beside its number. `$$` on one line, alone in its paragraph, is display maths. A single `$$` in the middle of a line prints as text.
+`$x^2$` inline and `$$x^2$$` display, in LaTeX through the vendored mitex package. Display maths is centred and numbered `(1)`, `(2)`. A formula wider than its column shrinks to fit beside its number, down to 75%. A longer one breaks into lines instead, unless it can't, like a matrix. `$$` on one line, alone in its paragraph, is display maths. A single `$$` in the middle of a line prints as text.
 
 <details>
 <summary>When a dollar sign is money, and formulas that fail</summary>
@@ -429,7 +429,7 @@ Headings stay with their text, and pictures, callouts and short tables stay whol
 - A table that can't be read in portrait (its words don't fit even at 6.5 pt, or a row would be taller than 90% of a page) moves to a landscape page of its own if it fits there, taking the heading and intro line just before it. The page after it returns to portrait. Inside callouts, lists and lessons no page can start, so this step is skipped.
 - A table that doesn't fit in landscape either prints as one card per row: the row's name in bold, then each header beside its cell. A single row taller than a page prints as a card on its own, and the table resumes after it with its header.
 - A paragraph of up to 300 characters straight before a table introduces it and stays on the table's page.
-- A table with fewer than 9 body rows moves whole to the next page. A longer one starts only where its header and first 3 rows fit, then breaks between rows, and the header repeats. A table with pictures always breaks between rows.
+- A table with fewer than 9 body rows moves whole to the next page. A longer one starts only where its header and first 3 rows fit, then breaks between rows, and the header repeats. A table with pictures starts as soon as its first row fits, and a row is never split.
 
 </details>
 

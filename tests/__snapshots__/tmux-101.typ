@@ -485,6 +485,7 @@
     inlineCodePadX: 0.4mm,
     inlineCodeScale: 0.85em,
     inlineMathScale: 1.12em,
+    mathShrinkTo: 0.75,
     keepWithNext: 64pt,
     logoHeight: 7mm,
     watermarkSize: 110pt,

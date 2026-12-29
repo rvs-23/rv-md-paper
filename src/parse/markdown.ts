@@ -396,11 +396,12 @@ export function parseMarkdown(body: string, warnings?: string[]): Root {
     .use(remarkDirective)
     .parse(src) as Root;
   dollarsAsText(tree, src);
-  displayMathParagraphs(tree, src);
   // Text and leaf directives (`:name`, `::name`) would eat ordinary text like `5:45`; restore their source.
   restoreTextDirectives(tree, src);
   resolveReferences(tree, src);
   walk(tree);
+  // After walk, so a formula straight under a callout's title is alone in its paragraph.
+  displayMathParagraphs(tree, src);
   headingClasses(tree);
   // After walk, so Obsidian embeds are embed nodes an id can attach to.
   applyMarkers(tree);

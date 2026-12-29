@@ -421,7 +421,11 @@
   let icode(src) = context {
     let f = code-fill.get().last()
     let t = text(font: th.f.mono, size: k.inlineCodeScale, src)
-    if f == none { t } else { highlight(fill: f, extent: k.inlineCodePadX, top-edge: "ascender", bottom-edge: "descender", t) }
+    if f == none { t } else if src.contains(regex("[\u{0900}-\u{097F}\u{0C80}-\u{0CFF}]")) and measure(t).width < body-w() / 2 {
+      // In a highlight each font paints its own piece, over the vowel sign of the letter
+      // before it. A box paints once, but can't break, so only for a short one.
+      box(fill: f, outset: (x: k.inlineCodePadX, bottom: desc * 1em), text(bottom-edge: "baseline", t))
+    } else { highlight(fill: f, extent: k.inlineCodePadX, top-edge: "ascender", bottom-edge: "descender", t) }
   }
   let imath(src) = mi(src)
   let marked(it) = highlight(fill: c.mark, extent: k.markPadX, top-edge: "ascender", bottom-edge: "descender", text(fill: c.k0, it))
@@ -751,6 +755,8 @@
         }
         // Part of the head and the foot, so it comes back with them on each page.
         let edge = (table.cell(colspan: n, inset: 0pt, block(height: form.tableEdge)),)
+        // Beside a picture, a row moves to the next page whole.
+        set table.cell(breakable: false) if pictures.len() > 0
         let it = table(
           columns: widths.enumerate().map(((i, w)) => w + if i < n - 1 { k.tableColumnGap } else { 0pt }),
           align: (x, y) => al.at(x) + top,
@@ -859,15 +865,32 @@
 
   // A formula wider than its column shrinks to fit beside its number. It is centred
   // on the column; a wide one, on the room the number leaves, so the block starts the
-  // number's width further left.
+  // number's width further left. One that would get too small to read breaks into
+  // lines, unless it can't: a matrix or a fraction shrinks as far as it must.
   let display-math(src) = block(above: around(gap(s.block)), below: around(gap(s.block)), width: 100%, layout(sz => {
     let eq = mimath(src, block: true)
     let w = measure({ set math.equation(numbering: none); eq }).width
     let n = counter(math.equation).get().first() + 1
     let beside = measure(style(t.eqNumber, [(#n)])).width + 0.5em.to-absolute()
     if w + 2 * beside <= sz.width { return eq }
-    show math.equation.where(block: true): set text(size: t.mathDisplay.size * calc.min(1, (sz.width - beside) / w))
-    pad(left: -beside, eq)
+    let room = sz.width - beside
+    let fit = calc.min(1, room / w)
+    let lines = {
+      show math.equation.where(block: false): set text(size: t.mathDisplay.size)
+      math.display(mi(src))
+    }
+    // It breaks only between its parts, so each part has to fit on a line.
+    let parts = mi(src)
+    while parts.func() == math.equation { parts = parts.body }
+    let breaks = parts.has("children") and parts.children.all(p => measure(text(size: t.mathDisplay.size, math.equation(math.display(p)))).width <= room)
+    if fit < k.mathShrinkTo and breaks {
+      // Text maths has no number, so it is counted here.
+      counter(math.equation).step()
+      grid(columns: (1fr, auto), column-gutter: 0.5em, align: horizon, lines, style(t.eqNumber, [(#n)]))
+    } else {
+      show math.equation.where(block: true): set text(size: t.mathDisplay.size * fit)
+      pad(left: -beside, eq)
+    }
   }))
 
   // `from`: who said it, smaller and upright under the quote.
