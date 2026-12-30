@@ -441,10 +441,9 @@ function headingAndStart(h: Heading, after: RootContent[], ctx: Ctx, rule: boole
   const next = after[0];
   const holds = next && !isPageBreak(next) && !isDirective(next, "landscape") && !isDirective(next, "portrait") && next !== ctx.signed;
   const taken = holds && next.type !== "table" && shortStart([next], ctx) ? 1 : 0;
-  const from = notes.length;
   const first = blocksOut(after.slice(0, taken), ctx);
   ctx.early = null;
-  if (notes.length === from) return { out: `${withArg(head, notesArg(notes))}${first ? `\n\n${first}` : ""}`, taken };
+  if (!notes.length || !first) return { out: `${withArg(head, notesArg(notes))}${first ? `\n\n${first}` : ""}`, taken };
   return { out: withArg(head, `${notesArg(notes)}, first: [\n${first}\n]`), taken };
 }
 
@@ -606,7 +605,7 @@ function table(tb: Table, ctx: Ctx): string {
   const headerNotes: string[] = [];
   // A short table moves whole, and its footnotes with it.
   const outer = ctx.early;
-  if (tb.children.length - 1 < T.wholeBelowRows && !pictures.length) ctx.early ??= headerNotes;
+  if (movesWhole(tb, ctx)) ctx.early ??= headerNotes;
   const rows = tb.children.map((r, y) => {
     const cells = r.children.slice(0, cols).map((cell) => {
       ctx.headerNotes = y === 0 ? headerNotes : null;
@@ -735,7 +734,7 @@ function signatureOut(body: RootContent[], ctx: Ctx): string {
 function summaryRow(n: RootContent, ctx: Ctx): string {
   const kids = n.type === "callout" ? n.children : directiveParts(n as unknown as Directive).body;
   const notes: string[] = [];
-  ctx.early = notes;
+  if (kids.reduce((sum, k) => sum + textLength(k), 0) <= ONE_PAGE) ctx.early = notes;
   const body = inContainer(ctx, () => blocksOut(kids, ctx));
   ctx.early = null;
   return `#summary-row(${str(labelFor(ctx.tokens, ctx.o.lang, "summary"))}${notesArg(notes)})[\n${body}\n]`;
@@ -770,8 +769,17 @@ function embed(e: EmbedNode, ctx: Ctx): string {
   return `#note-embed(${str(d.label ?? e.target)})[\n${body}\n]`;
 }
 
-/** The most characters a lesson row's first block has when it moves on whole: about five lines. */
+/** The most characters of a block that a heading or lesson row takes along: about five lines. */
 const SHORT_START = 400;
+/** The most characters of a table, question or summary that surely fits on a page, with its footnotes. */
+const ONE_PAGE = 1500;
+
+/** How much text a block prints; an embedded note counts as endless. */
+function textLength(n: RootContent): number {
+  if ((n as unknown as { data?: EmbedData }).data?.kind === "note") return Infinity;
+  if ("children" in n) return (n.children as RootContent[]).reduce((sum, k) => sum + textLength(k), 0);
+  return "value" in n ? String(n.value).length : 0;
+}
 
 interface Row {
   kind: "row" | "qa" | "summary" | "break" | "orient";
@@ -896,6 +904,7 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
     ctx.early = notes;
     if (r.kind === "qa") {
       const a = r.answer!;
+      if (textLength(a) + textLength(r.question!) > ONE_PAGE) ctx.early = null;
       const label = labelFor(ctx.tokens, ctx.o.lang, a.title ? inlinePlain(a.title) : "answer");
       const q = r.question!.children[0]!;
       const qBody = withWidth(ctx, ctx.widthMm - space(ctx, ctx.tokens.space.numeralColumn), () =>
@@ -915,7 +924,9 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
     const first = shortStart(r.body, ctx);
     const start = blocksOut(r.body.slice(0, first), ctx);
     ctx.early = null;
-    const body = [start, blocksOut(r.body.slice(first), ctx)].filter(Boolean).join("\n\n");
+    const rest = blocksOut(r.body.slice(first), ctx);
+    const held = notes.length && start;
+    const body = held ? rest : [start, rest].filter(Boolean).join("\n\n");
     const section = carry ? `section: [${sectionHead ?? ""}], section-num: ${carry.num ? str(carry.num) : "none"}, ` : "";
     // The running head repeats the section name on later pages; its copy carries no footnotes.
     const runFrom = carry?.heading ?? (r.level === 2 ? r.heading : null);
@@ -925,7 +936,7 @@ function lessonBody(nodes: RootContent[], ctx: Ctx): string {
     const toc = `${carry?.heading ? `section-toc: [${plainHead(carry.heading, ctx, numbers)}], ` : ""}${r.heading ? `head-toc: [${plainHead(r.heading, ctx, numbers || r.level !== 2)}], ` : ""}`;
     carry = null;
     out.push(
-      `#lesson-row(id: ${++ctx.row}, ${section}${run}${toc}level: ${r.level}, num: ${r.num ? str(r.num) : "none"}, head: ${head !== null ? `[${head}]` : "none"}, ${question}cues: (${cues}${r.cues.length === 1 ? "," : ""})${notes.length && first ? `, first: ${first}` : ""}${notesArg(notes)})[\n${body}\n]`,
+      `#lesson-row(id: ${++ctx.row}, ${section}${run}${toc}level: ${r.level}, num: ${r.num ? str(r.num) : "none"}, head: ${head !== null ? `[${head}]` : "none"}, ${question}cues: (${cues}${r.cues.length === 1 ? "," : ""})${notesArg(notes)}${held ? `, first: [\n${start}\n]` : ""})[\n${body}\n]`,
     );
   }
   return out.join("\n\n");
@@ -940,10 +951,14 @@ function shortStart(body: RootContent[], ctx: Ctx): number {
   const [a, b] = body;
   if (!a || a.type === "heading" || a.type === "thematicBreak") return 0;
   const start = b && introducesTable(a, b, ctx) ? [a, b] : [a];
-  const short = (n: RootContent) =>
-    n.type === "table" ? n.children.length - 1 < ctx.tokens.component.table.wholeBelowRows : inlinePlain([n as PhrasingContent]).length <= SHORT_START;
+  const short = (n: RootContent) => (n.type === "table" ? movesWhole(n, ctx) : textLength(n) <= SHORT_START);
   return start.every(short) ? start.length : 0;
 }
+
+/** A short table, which the template never splits: its footnotes can move with it. */
+const movesWhole = (tb: Table, ctx: Ctx): boolean =>
+  tb.children.length - 1 < ctx.tokens.component.table.wholeBelowRows && textLength(tb) <= ONE_PAGE &&
+  !tb.children.slice(1).some((r) => r.children.some((c) => cellPicture(c.children)));
 
 /** Collected footnotes as an argument for the template, or nothing. */
 const notesArg = (notes: string[]): string => (notes.length ? `, notes: [${notes.join("")}]` : "");

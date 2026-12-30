@@ -420,8 +420,8 @@
     if f == none { t } else if src.contains(regex("[\u{0900}-\u{097F}\u{0C80}-\u{0CFF}]")) {
       // In a highlight each font paints its own piece, over the vowel sign of the letter
       // before it. A box paints once, but can't break, so each word gets one, with the
-      // space after it. They overlap a little, or a hairline would show between them.
-      let words = src.matches(regex("\\S*\\s*")).map(m => m.text).filter(w => w != "")
+      // space, slash or dash after it. They overlap a little, or a hairline would show between them.
+      let words = src.matches(regex("[^\\s/_-]*[\\s/_-]*")).map(m => m.text).filter(w => w != "")
       for (i, w) in words.enumerate() {
         let last = i == words.len() - 1
         box(
@@ -438,7 +438,7 @@
   let tag(name) = tinted(c.accText, text(font: th.f.mono, size: k.inlineCodeScale, "#" + name))
   // Typst stops the build on a URL past 8000 bytes; such a one prints without its link.
   let web(url, it) = if url == none or url.len() > 8000 { it } else { link(url, it) }
-  let url-text(url, it) = web(url, text(font: th.f.mono, size: k.inlineCodeScale, it))
+  let url-text(url, it) = web(url, text(font: th.f.mono, size: k.inlineCodeScale, long-word(it)))
   let url-note(url) = text(font: th.f.mono, size: k.footnoteUrlSize, url.replace(regex("^(https?://|mailto:)"), "").replace(regex("/$"), ""))
   // `key`: the label of a note defined earlier, which holds the address.
   let link-note(url, key: none, it) = {
@@ -981,9 +981,9 @@
   // A lesson's row. The question, or without one the section heading, stands large
   // left of the text, and the terms and notes hang under it. The row reserves its
   // whole cue (capped at a page), so a cue never splits away from its text.
-  // `first`: how many blocks of the text the row keeps with it, for the sake of their
-  // `notes`; 0 leaves that to the row.
-  let lesson-row(id: 0, section: none, section-num: none, run: none, section-toc: auto, head-toc: auto, level: 2, num: none, head: none, question: none, cues: (), first: 0, notes: none, it) = {
+  // `first`: the short start of the text, which moves to the next page with the row, and
+  // `notes`, the footnotes of all that.
+  let lesson-row(id: 0, section: none, section-num: none, run: none, section-toc: auto, head-toc: auto, level: 2, num: none, head: none, question: none, cues: (), first: none, notes: none, it) = {
     // A number prints only when asked for, and a step's as written. The small mark
     // stands before a section's heading instead.
     let numbered(n, it) = if n == none { it } else { style(t.h3Numeral, n) + h(s.h3NumeralGap) + it }
@@ -1010,19 +1010,16 @@
     // Padding, not spacing: a first block's own space above would add to it.
     let main = {
       above-text
-      block(above: 0pt, below: 0pt, width: 100%, pad(top: hl(body) + if over.len() > 0 { form.textBelowHead } else { 0pt }, it))
+      block(above: 0pt, below: 0pt, width: 100%, pad(top: hl(body) + if over.len() > 0 { form.textBelowHead } else { 0pt }, if first == none { it } else { first; parbreak(); it }))
     }
     context {
       let least = calc.max(measure(block(width: L.cue, cell)).height, k.keepWithNext)
       // The heading is in the text's column, so the row also reserves it with the first
       // block under it: a callout or a table that moves on takes the heading along.
       let parts = if it.has("children") { it.children } else { (it,) }
-      let blocks = parts.enumerate().filter(((_, p)) => p.func() not in (parbreak, [ ].func(), metadata)).map(((i, _)) => i)
-      let keep = if first > 0 { first } else if over.len() > 0 { 1 } else { 0 }
+      let start-of = if first != none { first } else if over.len() > 0 { parts.find(p => p.func() not in (parbreak, [ ].func(), metadata)) }
       let head-h = if over.len() == 0 { 0pt } else { measure(block(width: body-w(), above-text)).height + form.textBelowHead }
-      let start = if keep == 0 or blocks.len() == 0 { 0pt } else {
-        head-h + hl(body) + measure(block(width: body-w(), parts.slice(0, blocks.at(calc.min(keep, blocks.len()) - 1) + 1).join())).height
-      }
+      let start = if start-of == none { 0pt } else { head-h + hl(body) + measure(block(width: body-w(), start-of)).height }
       // One longer than a page splits, and keeps the usual start of itself with the heading.
       let tall = calc.max(least, if start > page-body-now() { head-h + k.keepWithNext } else { start })
       need(calc.min(tall, page-body-now()), above: hl(body) + if level == 3 { s.rowGapH3 } else { s.rowGap }, notes: notes)

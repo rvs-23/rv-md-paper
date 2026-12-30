@@ -73,6 +73,7 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
   let inList = false;
   let indented = false;
   const lines = src.split("\n");
+  const lastDollars = src.includes("$$") ? src.slice(0, src.lastIndexOf("$$")).split("\n").length - 1 : -1;
   for (const [at, line] of lines.entries()) {
     // Fences inside callouts and quotes start after `>` markers.
     const bare = line.replace(/^\s*(?:>\s?)*/, "");
@@ -106,7 +107,8 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     // Strip comments outside code spans, possibly spanning lines.
     let res = "";
     let i = 0;
-    let formulaEnds = inMath !== null;
+    // Only a formula that is closed somewhere: else it could be text, with a comment to hide.
+    let formulaEnds = inMath !== null && at <= lastDollars;
     while (i < line.length) {
       if (inComment) {
         const end = line.indexOf("%%", i);
@@ -126,9 +128,9 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
         continue;
       }
       // A `%%` in a formula never opens a comment that would reach outside it.
-      if (formulaEnds || (line[i] === "$" && line[i - 1] !== "\\")) {
+      if (formulaEnds || (line.startsWith("$$", i) && line[i - 1] !== "\\")) {
         const whole = formulaEnds ? null : ONE_LINE_FORMULA.exec(line.slice(i))?.[0];
-        const opens = !formulaEnds && !whole && line.startsWith("$$", i) && /^(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)*$/.test(line.slice(0, i));
+        const opens = !formulaEnds && !whole && at < lastDollars && /^(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)*$/.test(line.slice(0, i));
         if (formulaEnds || whole || opens) {
           const close = line.indexOf("$$", i);
           const stop = whole ? i + whole.length : formulaEnds && close >= 0 ? close + 2 : line.length;
@@ -163,7 +165,8 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     }
     // A `$$` that nothing closes before the paragraph ends is text.
     const stray = inMath === "inline" && !closesLater(lines, at);
-    if (!inMath || stray) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
+    if (stray) inMath = null;
+    if (!inMath) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
     // Pandoc-style attributes: most are dropped. `{.pagebreak}`, `{.landscape}` and
     // `{.portrait}` on a `##`–`######` heading stay on the heading for headingClasses
     // to read from the parsed tree. `{#fig:x}` / `{#eq:y}` ids become marker comments
@@ -220,8 +223,8 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
   return out.join("\n");
 }
 
-/** A formula that starts and ends on one line, at the start of the text. */
-const ONE_LINE_FORMULA = /^(?:\$\$(?:[^$\\]|\\.)+\$\$|\$(?![\s$])(?:[^$\\]|\\.)*(?<!\s)\$(?![\d$]))/;
+/** A `$$` formula on one line, at the start of the text. Not `$…$`: two prices around a comment look the same. */
+const ONE_LINE_FORMULA = /^\$\$(?:[^$\\]|\\.)+\$\$/;
 
 /**
  * A formula, or one line of it, without its `%%comments%%`. LaTeX reads what is left of

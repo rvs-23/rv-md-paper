@@ -292,7 +292,7 @@ Inline and one-line forms such as `5:45` stay plain text.
 | `![[file.pdf]]`, audio, video and any other file that is not a note or a supported image | The file name in grey. Types mdpdf does not know, such as `.canvas` and `.heic`, also give a warning. |
 | `#tag` | Mono, in a softer ink. Needs a start of text, space or `(` before it, and at least one letter. |
 | `==text==` | Highlight. The markers cannot touch space inside. May wrap bold or italic. |
-| `%%comment%%` | Removed, on one line or across lines. Not inside code. A `%%` that is never closed prints as text, with a warning. In a formula, a comment ends where the formula does. |
+| `%%comment%%` | Removed, on one line or across lines. Not inside code. A `%%` that is never closed prints as text, with a warning. One that opens in a `$$` formula never reaches outside it. |
 | `^block-id` at the end of a line | Removed. |
 | `{#id .class}` after a heading, image or display maths | Removed (Pandoc attributes from older notes). |
 
@@ -425,7 +425,7 @@ Headings stay with their text, and pictures, callouts and short tables stay whol
 - Callouts, figures, summaries and code blocks under 12 lines move whole to the next page rather than split. A block taller than a page splits where it starts, since moving it would only leave a gap.
 - Code of 12 lines or more splits across pages, and starts only where at least 4 lines fit. Each new page repeats the strip, with `continued` (or `· continued` after a title).
 - A figure taller than a page scales down.
-- Footnotes sit at the foot of the page that cites them. A block of up to 400 characters after a heading, or a short table, moves to the next page together with its footnotes. Around the end of a page, a footnote can still land on the page before or after its line in four cases: a longer paragraph right after a heading, text further down a lesson section, the last rows of a long table, and the second of two footnotes that don't both fit.
+- Footnotes sit at the foot of the page that cites them. A block of up to 400 characters after a heading, or a short table of up to 1,500, moves to the next page together with its footnotes. Around the end of a page, a footnote can still land on the page before or after its line in four cases: a longer paragraph right after a heading, text further down a lesson section, the last rows of a long table, and the second of two footnotes that don't both fit.
 - A table's longest words may take at most 80% of the width; past that its text shrinks, down to 6.5 pt, so the wordiest columns get the rest.
 - A table that can't be read in portrait (its words don't fit even at 6.5 pt, or a row would be taller than 90% of a page) moves to a landscape page of its own if it fits there, taking the heading and intro line just before it. The page after it returns to portrait. Inside callouts, lists and lessons no page can start, so this step is skipped.
 - A table that doesn't fit in landscape either prints as one card per row: the row's name in bold, then each header beside its cell. A single row taller than a page prints as a card on its own, and the table resumes after it with its header.

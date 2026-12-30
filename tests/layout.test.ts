@@ -244,16 +244,38 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
     ["cornell", "| A | B |\n|---|---|\n| CITE[^a] | 1 |\n| x | 2 |\n| y | 3 |"],
     ["note", "Text that has to CITE a [page](https://example.com/SOURCE)."],
     ["note", "- CITE[^a]\n- Another point"],
+    ["cornell", `### Row\n\n'${"Plain words that go on and on. ".repeat(10)}' CITE[^a]`],
+    ["note", "\u0060\u0060\u0060text\nCITE\n2\n3\n4\n5\n6\n\u0060\u0060\u0060"],
   ])("a footnote stays on the page of its line (%s: %s)", async (type, text) => {
     // Around the end of a page, one length in every few used to leave the footnote behind.
     const lengths = Array.from({ length: 9 }, (_, i) => 16 + i);
     const apart = await Promise.all(lengths.map(async (n) => {
       const filler = Array.from({ length: n }, (_, i) => `Filler ${i}.`).join("\n\n");
-      const all = await words(`# T\n\n## One\n\n${filler}\n\n## Two\n\n${text}\n\n[^a]: SOURCE of it.\n`, { type });
+      const all = await words(`# T\n\n## One\n\n${filler}\n\n## Two${text.includes("[") ? "" : "[^a]"}\n\n${text}\n\n[^a]: SOURCE of it.\n`, { type });
       const page = (w: string) => all.find((x) => x.w.includes(w))!.page;
       return page("CITE") === page("SOURCE") ? null : n;
     }));
     expect(apart.filter((n) => n !== null)).toEqual([]);
+  });
+
+  it("the footnotes of something longer than a page stay near their lines", async () => {
+    const ids = [..."abcdefghijkl"];
+    const text = ids.map((id) => `${"Many words here. ".repeat(24)}CITE${id}[^${id}]`);
+    const notes = ids.map((id) => `[^${id}]: SOURCE${id} of it.`).join("\n");
+    const embed = mkdtempSync(join(dir, "embed-"));
+    writeFileSync(join(embed, "long.md"), `${text.join("\n\n")}\n\n${notes}\n`);
+    const cases: [string, string, string?][] = [
+      ["note", "## Head\n\n![[long]]\n", embed],
+      ["cornell", `## Head\n\nText.\n\n${["> [!summary]", ...text].join("\n>\n> ")}\n\n${notes}\n`],
+      ["note", `| A | B |\n|---|---|\n${text.slice(0, 7).map((x) => `| ${x} | ${"More words. ".repeat(30)} |`).join("\n")}\n\n${notes}\n`],
+    ];
+    for (const [type, md, sub] of cases) {
+      const all = await words(`# T\n\n${md}`, { type }, sub);
+      const page = (w: string) => all.find((x) => x.w.startsWith(w))?.page;
+      const pages = ids.map((id) => [page(`CITE${id}`), page(`SOURCE${id}`)]).filter(([cite]) => cite) as [number, number][];
+      expect(Math.max(...pages.map(([cite]) => cite))).toBeGreaterThan(1);
+      for (const [cite, source] of pages) expect(Math.abs(cite - source), `${type}: ${pages.join(" | ")}`).toBeLessThanOrEqual(1);
+    }
   });
 
   it.each(["", "[^a]"])("two headings in a row stay with the text under them (note: '%s')", async (cite) => {

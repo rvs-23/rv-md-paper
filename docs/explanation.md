@@ -82,7 +82,7 @@ It branches like a tree turned upside down, so it's called a **syntax tree**, an
 
 Markdown has no `==highlight==`, callouts, tags or embeds. Obsidian added them. `mdpdf` turns them into four extra kinds of branch: highlight, callout, tag and embed. The next steps don't need to know that Obsidian exists.
 
-- **Comments** (`%%`), block ids (`^id`) and leftover Pandoc attributes (`{#id}`) go before parsing. Code is left alone, and so is `$$` maths, where `x ^2` is a superscript. A comment that opens in a formula can't reach outside it, or it could hide the text up to the next formula.
+- **Comments** (`%%`), block ids (`^id`) and leftover Pandoc attributes (`{#id}`) go before parsing. Code is left alone, and so is `$$` maths, where `x ^2` is a superscript. A comment that opens in a `$$` formula can't reach outside it, or it could hide the text up to the next formula.
 - **Callouts** are quotes whose first line is `[!type]`. The `-` for a folded one is kept, because a fold marks a lesson's answer.
 - **A link to another note** keeps only its text, because a PDF has no vault to link into. `[[#Heading]]` points inside the note, so it becomes a real link.
 
