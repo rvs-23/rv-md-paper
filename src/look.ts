@@ -120,12 +120,12 @@ function markLook(o: Options): LookName {
 }
 
 /** The header logo from the package that `--logo` names; undefined for `none`. */
-export function lookMark(tokens: Tokens, o: Options): { data: string; format: string; kind: "mark" | "name" } | undefined {
+export function lookMark(tokens: Tokens, o: Options): { svg: string; format: string; kind: "mark" | "name" } | undefined {
   const logo = o.logo.toLowerCase();
   if (logo === "none") return undefined;
   const kind = logo === "capitals" || logo === "name" ? "name" : "mark";
   const svg = kind === "name" ? wordmark(logo === "capitals" ? "main" : "second") : markSteps(markLook(o), tokens.colours, o.accent, true)[0]!;
-  return { data: Buffer.from(svg).toString("base64"), format: "svg", kind };
+  return { svg, format: "svg", kind };
 }
 
 /** The tokens of a regular note, which a lesson then changes. */

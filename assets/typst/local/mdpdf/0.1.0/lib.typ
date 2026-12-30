@@ -12,7 +12,7 @@
 /// Args:
 ///   th: The resolved theme dictionary (see src/theme.ts).
 ///   chrome: What every page prints around the text: locator, series, author,
-///     watermark, logo (its bytes, or base64), logo-format and, for the package's own,
+///     watermark, logo (its bytes), logo-format and, for the package's own,
 ///     logo-kind; sign and sign-format, the picture after a note's last line; and cover,
 ///     true when page 1 is a cover, so numbering starts at 1 on the page after it.
 #let make(th, chrome: (:)) = {
@@ -78,30 +78,16 @@
   let ibox(w, it) = box(width: w, text(bottom-edge: "baseline", it))
   let pad3(n) = if n < 10 { "00" + str(n) } else if n < 100 { "0" + str(n) } else { str(n) }
 
-  // Typst source can't hold raw bytes, so a PDF diagram and a logo from outside the
-  // vault arrive as base64.
-  let b64-decode(s) = {
-    let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-    let index = (:)
-    for (i, ch) in alphabet.clusters().enumerate() { index.insert(ch, i) }
-    let cs = s.clusters()
-    let out = ()
-    for i in range(0, cs.len(), step: 4) {
-      let v = cs.slice(i, i + 4).map(ch => index.at(ch, default: 0))
-      let n = v.at(0).bit-lshift(18).bit-or(v.at(1).bit-lshift(12)).bit-or(v.at(2).bit-lshift(6)).bit-or(v.at(3))
-      out.push(n.bit-rshift(16).bit-and(255))
-      if cs.at(i + 2) != "=" { out.push(n.bit-rshift(8).bit-and(255)) }
-      if cs.at(i + 3) != "=" { out.push(n.bit-and(255)) }
-    }
-    bytes(out)
-  }
-
   // Keep what follows together: an invisible unbreakable block of height `h` moves
   // to the next page when it doesn't fit, then steps back. Layout-only, so it
   // always converges (a position query plus pagebreak oscillates). `above` is the
   // spacing the kept element wants; the element itself then sets above: 0pt.
-  let need(h, above: 0pt) = {
-    block(height: h, width: 100%, breakable: false, above: above, below: 0pt)
+  // `notes`: the element's footnotes, defined here and hidden, while its text only
+  // refers to them. Typst moves an unbreakable block together with its footnotes; those
+  // of a row that moves on by itself would stay on the page before. Holding them, the
+  // block counts as text, so it sticks to what follows, or a heading above would let go.
+  let need(h, above: 0pt, notes: none) = {
+    block(height: h, width: 100%, breakable: false, above: above, below: 0pt, sticky: notes != none, if notes != none { hide(notes) })
     v(-h)
   }
 
@@ -123,13 +109,13 @@
   // Keep a block whole: reserve its measured height so it moves to the next page
   // instead of splitting. `width`: auto measures at the body column; "text" at the
   // full text width.
-  let keep-whole(above: 0pt, width: auto, it) = context {
+  let keep-whole(above: 0pt, width: auto, notes: none, it) = context {
     let w = if width == "text" { text-w() } else if width == auto { body-w() } else { width }
     let page-body = page-body-now()
     let h = measure(block(width: w, it)).height
     // A block taller than a page splits wherever it starts: moving it first would
     // only leave a gap, since it can't fit on the next page either.
-    if h <= page-body { need(h, above: above) } else { v(above, weak: true) }
+    if h <= page-body { need(h, above: above, notes: notes) } else { v(above, weak: true); place(hide(notes)) }
     it
   }
 
@@ -183,9 +169,6 @@
   // The page number a reader sees: a cover takes no number.
   let folio-of(loc) = counter(page).at(loc).first() - if chrome.at("cover", default: false) { 1 } else { 0 }
 
-  // A picture arrives as its bytes, or as base64 when it is outside the vault.
-  let picture(data) = if type(data) == str { b64-decode(data) } else { data }
-
   // Header, footer, logo and watermark for a page `pw` wide. A page in the other
   // orientation passes its own width, so its footer spans that page.
   let page-chrome(pw) = context {
@@ -201,7 +184,7 @@
     if logo != none {
       let high = (mark: form.markHeight, name: form.nameHeight).at(chrome.at("logo-kind", default: ""), default: k.logoHeight)
       let dy = th.page.headerTop + t.header.size * 0.6 - high / 2
-      place(top + right, dx: -th.page.side, dy: dy, image(picture(logo), format: chrome.logo-format, height: high))
+      place(top + right, dx: -th.page.side, dy: dy, image(logo, format: chrome.logo-format, height: high))
     }
     let n = folio-of(here())
     place(bottom + left, dx: th.page.side, dy: -th.page.footerBottom, box(width: pw - 2 * th.page.side, {
@@ -273,7 +256,7 @@
     let sign = chrome.at("sign", default: none)
     if sign != none {
       block(above: 2.4 * body.leading, below: 0pt, breakable: false, layout(sz => {
-        let drawn = image.with(picture(sign), format: chrome.sign-format)
+        let drawn = image.with(sign, format: chrome.sign-format)
         if measure(drawn(height: form.signHeight)).width > sz.width { drawn(width: sz.width) } else { drawn(height: form.signHeight) }
       }))
     }
@@ -317,7 +300,9 @@
 
   // `rule`: a `---` written just before the heading. It travels with the heading
   // and is dropped when the heading starts a page, where it would separate nothing.
-  let sec-heading(level, num: none, keep: true, rule: false, toc: auto, it) = {
+  // `notes`: the footnotes of the heading and of `first`, the short block after it,
+  // which then moves to the next page with the heading.
+  let sec-heading(level, num: none, keep: true, rule: false, toc: auto, notes: none, first: none, it) = {
     let r = (t.h2, t.h2, t.h2, t.h3, t.h4, t.h5, t.h6).at(calc.min(level, 6))
     let sp = (s.h2, s.h2, s.h2, s.h3, s.h4, s.h5, s.h6).at(calc.min(level, 6))
     let above = gap(sp.at(0), b: r)
@@ -325,15 +310,21 @@
     // does the work of a `---` before it.
     let section = level == 2 and keep
     let railed = th.rail and section and not lesson
+    let hold(above, extra: 0pt) = if first == none { need(k.keepWithNext + extra, above: above, notes: notes) } else {
+      context {
+        let whole = measure(block(width: body-w(), { heading(level: level, it); first })).height + if railed { form.railBelow + hl(r) } else { 0pt }
+        need(calc.min(calc.max(whole, k.keepWithNext) + extra, page-body-now()), above: above, notes: notes)
+      }
+    }
     if rule and not railed {
       let after = calc.max(gap(s.hrAround), above)
-      if keep { need(k.keepWithNext + s.hrStroke + after, above: gap(s.hrAround)) } else { v(gap(s.hrAround), weak: true) }
+      if keep { hold(gap(s.hrAround), extra: s.hrStroke + after) } else { v(gap(s.hrAround), weak: true) }
       // The check reads only this point's own position, which the rule can't move.
       context if here().position().y > th.page.top + 1pt {
         block(above: 0pt, below: 0pt, width: 100%, align(center, line(length: s.hrWidth, stroke: s.hrStroke + c.k4)))
         v(after)
       }
-    } else if keep { need(k.keepWithNext, above: above) } else { v(above, weak: true) }
+    } else if keep { hold(above) } else { v(above, weak: true) }
     if railed {
       block(above: 0pt, below: form.railBelow + hl(r), sticky: true, line(length: 100%, stroke: form.heavyRule + c.k0))
     }
@@ -352,6 +343,7 @@
     // A heading inside a callout, list or embed stays out of the contents.
     // `toc`: the heading without footnotes or link notes, for the contents list.
     heading(level: level, outlined: keep, supplement: toc, b)
+    first
   }
 
   // Content under a numbered `### 4. Step` hangs at the numeral column.
@@ -372,6 +364,9 @@
     }
     it
   }
+  // A long word in running text. Lists and callouts are a little narrower than the
+  // column, and nothing here can tell by how much.
+  let long-word(w) = context break-long(0.75 * body-w(), w)
 
   // `items` are (marker, text) pairs. A left cue is set flush right: there the list
   // is only as wide as its longest line, so it reaches the edge without leaving its
@@ -420,8 +415,22 @@
   // Captions, cues, answers and the summary set inline code without a background.
   let icode(src) = context {
     let f = code-fill.get().last()
-    let t = text(font: th.f.mono, size: k.inlineCodeScale, src)
-    if f == none { t } else { highlight(fill: f, extent: k.inlineCodePadX, top-edge: "ascender", bottom-edge: "descender", t) }
+    let mono = text.with(font: th.f.mono, size: k.inlineCodeScale)
+    let t = mono(src)
+    if f == none { t } else if src.contains(regex("[\u{0900}-\u{097F}\u{0C80}-\u{0CFF}]")) {
+      // In a highlight each font paints its own piece, over the vowel sign of the letter
+      // before it. A box paints once, but can't break, so each word gets one, with the
+      // space, slash or dash after it. They overlap a little, or a hairline would show between them.
+      let words = src.matches(regex("[^\\s/_-]*[\\s/_-]*")).map(m => m.text).filter(w => w != "")
+      for (i, w) in words.enumerate() {
+        let last = i == words.len() - 1
+        box(
+          fill: f,
+          outset: (left: if i == 0 { k.inlineCodePadX } else { 0.3pt }, right: if last { k.inlineCodePadX } else { 0pt }, bottom: desc * 1em),
+          mono(bottom-edge: "baseline", w.replace(" ", sym.space.nobreak)),
+        )
+      }
+    } else { highlight(fill: f, extent: k.inlineCodePadX, top-edge: "ascender", bottom-edge: "descender", t) }
   }
   let imath(src) = mi(src)
   let marked(it) = highlight(fill: c.mark, extent: k.markPadX, top-edge: "ascender", bottom-edge: "descender", text(fill: c.k0, it))
@@ -429,10 +438,12 @@
   let tag(name) = tinted(c.accText, text(font: th.f.mono, size: k.inlineCodeScale, "#" + name))
   // Typst stops the build on a URL past 8000 bytes; such a one prints without its link.
   let web(url, it) = if url == none or url.len() > 8000 { it } else { link(url, it) }
-  let url-text(url, it) = web(url, text(font: th.f.mono, size: k.inlineCodeScale, it))
-  let link-note(url, it) = {
+  let url-text(url, it) = web(url, text(font: th.f.mono, size: k.inlineCodeScale, long-word(it)))
+  let url-note(url) = text(font: th.f.mono, size: k.footnoteUrlSize, url.replace(regex("^(https?://|mailto:)"), "").replace(regex("/$"), ""))
+  // `key`: the label of a note defined earlier, which holds the address.
+  let link-note(url, key: none, it) = {
     web(url, linked(it))
-    footnote(text(font: th.f.mono, size: k.footnoteUrlSize, url.replace(regex("^(https?://|mailto:)"), "").replace(regex("/$"), "")))
+    footnote(if key == none { url-note(url) } else { label(key) })
   }
   // The first reference to a footnote carries a label; later ones point back at it.
   let note(key, it) = [#footnote(it)#label(key)]
@@ -727,8 +738,9 @@
   // the floor prints as one card per row; otherwise a row taller than
   // `tableCardRow` of the page prints as a card on its own, and the table resumes
   // after it with its header.
-  // `notes`: footnotes first cited in the header, defined here once and hidden;
-  // the header, repeated on each page and in each card, only refers to them.
+  // `notes`: footnotes defined here once and hidden, while the cells only refer to
+  // them: all of a table that moves whole, else those of the header, which is repeated
+  // on each page and in each card.
   let table-here(aligns, mins, rows, words, notes, pictures) = {
     let al = aligns.map(a => (left: left, right: right, center: center).at(a))
     // A short table moves whole rather than leave a row or two on another page.
@@ -751,6 +763,8 @@
         }
         // Part of the head and the foot, so it comes back with them on each page.
         let edge = (table.cell(colspan: n, inset: 0pt, block(height: form.tableEdge)),)
+        // Beside a picture, a row moves to the next page whole.
+        set table.cell(breakable: false) if pictures.len() > 0
         let it = table(
           columns: widths.enumerate().map(((i, w)) => w + if i < n - 1 { k.tableColumnGap } else { 0pt }),
           align: (x, y) => al.at(x) + top,
@@ -769,7 +783,7 @@
       }
       // A table with only a header still prints its header.
       if runs.len() == 0 { runs.push((false, ())) }
-      if notes != none { place(hide(notes)) }
+      if notes != none and not whole { place(hide(notes)) }
       // Code in a table has no fill of its own.
       push-fill(none)
       mark("table")
@@ -790,7 +804,7 @@
       mark("table-end")
       pop-fill()
     }))
-    if whole { keep-whole(above: around(gap(s.block, b: r0)), b) } else { b }
+    if whole { keep-whole(above: around(gap(s.block, b: r0)), notes: notes, b) } else { b }
   }
 
   // Landscape first: a table that can't be read in portrait, but can on a landscape
@@ -846,9 +860,9 @@
     if h > mh { image(data, height: mh) } else { image(data, width: w) }
   }))
   // Mermaid diagrams: SVG text, or (for scripts Typst's SVG text can't shape) a
-  // one-page PDF that Chrome drew, as base64.
+  // one-page PDF that Chrome drew.
   let figure-diagram(n, data, caption: none, format: "svg") = figure-block(n, caption, layout(sz => {
-    let b = if format == "pdf" { b64-decode(data) } else { bytes(data) }
+    let b = bytes(data)
     let w = measure(image(b, format: format)).width
     // Whole points: a fractional size makes Typst's PNG export drop a pixel row.
     let w2 = calc.floor(calc.min(w, sz.width) / 1pt) * 1pt
@@ -859,15 +873,32 @@
 
   // A formula wider than its column shrinks to fit beside its number. It is centred
   // on the column; a wide one, on the room the number leaves, so the block starts the
-  // number's width further left.
+  // number's width further left. One that would get too small to read breaks into
+  // lines, unless it can't: a matrix or a fraction shrinks as far as it must.
   let display-math(src) = block(above: around(gap(s.block)), below: around(gap(s.block)), width: 100%, layout(sz => {
     let eq = mimath(src, block: true)
     let w = measure({ set math.equation(numbering: none); eq }).width
     let n = counter(math.equation).get().first() + 1
     let beside = measure(style(t.eqNumber, [(#n)])).width + 0.5em.to-absolute()
     if w + 2 * beside <= sz.width { return eq }
-    show math.equation.where(block: true): set text(size: t.mathDisplay.size * calc.min(1, (sz.width - beside) / w))
-    pad(left: -beside, eq)
+    let room = sz.width - beside
+    let fit = calc.min(1, room / w)
+    let lines = {
+      show math.equation.where(block: false): set text(size: t.mathDisplay.size)
+      math.display(mi(src))
+    }
+    // It breaks only between its parts, so each part has to fit on a line.
+    let parts = mi(src)
+    while parts.func() == math.equation { parts = parts.body }
+    let breaks = parts.has("children") and parts.children.all(p => measure(text(size: t.mathDisplay.size, math.equation(math.display(p)))).width <= room)
+    if fit < k.mathShrinkTo and breaks {
+      // Text maths has no number, so it is counted here.
+      counter(math.equation).step()
+      grid(columns: (1fr, auto), column-gutter: 0.5em, align: horizon, lines, style(t.eqNumber, [(#n)]))
+    } else {
+      show math.equation.where(block: true): set text(size: t.mathDisplay.size * fit)
+      pad(left: -beside, eq)
+    }
   }))
 
   // `from`: who said it, smaller and upright under the quote.
@@ -950,7 +981,9 @@
   // A lesson's row. The question, or without one the section heading, stands large
   // left of the text, and the terms and notes hang under it. The row reserves its
   // whole cue (capped at a page), so a cue never splits away from its text.
-  let lesson-row(id: 0, section: none, section-num: none, run: none, section-toc: auto, head-toc: auto, level: 2, num: none, head: none, question: none, cues: (), it) = {
+  // `first`: the short start of the text, which moves to the next page with the row, and
+  // `notes`, the footnotes of all that.
+  let lesson-row(id: 0, section: none, section-num: none, run: none, section-toc: auto, head-toc: auto, level: 2, num: none, head: none, question: none, cues: (), first: none, notes: none, it) = {
     // A number prints only when asked for, and a step's as written. The small mark
     // stands before a section's heading instead.
     let numbered(n, it) = if n == none { it } else { style(t.h3Numeral, n) + h(s.h3NumeralGap) + it }
@@ -977,19 +1010,19 @@
     // Padding, not spacing: a first block's own space above would add to it.
     let main = {
       above-text
-      block(above: 0pt, below: 0pt, width: 100%, pad(top: hl(body) + if over.len() > 0 { form.textBelowHead } else { 0pt }, it))
+      block(above: 0pt, below: 0pt, width: 100%, pad(top: hl(body) + if over.len() > 0 { form.textBelowHead } else { 0pt }, if first == none { it } else { first; parbreak(); it }))
     }
     context {
       let least = calc.max(measure(block(width: L.cue, cell)).height, k.keepWithNext)
       // The heading is in the text's column, so the row also reserves it with the first
       // block under it: a callout or a table that moves on takes the heading along.
       let parts = if it.has("children") { it.children } else { (it,) }
-      let first = parts.find(p => p.func() not in (parbreak, [ ].func(), metadata))
+      let start-of = if first != none { first } else if over.len() > 0 { parts.find(p => p.func() not in (parbreak, [ ].func(), metadata)) }
       let head-h = if over.len() == 0 { 0pt } else { measure(block(width: body-w(), above-text)).height + form.textBelowHead }
-      let start = if over.len() == 0 or first == none { 0pt } else { head-h + measure(block(width: body-w(), first)).height }
+      let start = if start-of == none { 0pt } else { head-h + hl(body) + measure(block(width: body-w(), start-of)).height }
       // One longer than a page splits, and keeps the usual start of itself with the heading.
       let tall = calc.max(least, if start > page-body-now() { head-h + k.keepWithNext } else { start })
-      need(calc.min(tall, page-body-now()), above: hl(body) + if level == 3 { s.rowGapH3 } else { s.rowGap })
+      need(calc.min(tall, page-body-now()), above: hl(body) + if level == 3 { s.rowGapH3 } else { s.rowGap }, notes: notes)
       row-mark(id)
       if run != none { run-mark(run) }
       mark("row", id: id)
@@ -998,7 +1031,7 @@
   }
 
   // A question row stays whole: the answer belongs beside its question.
-  let lesson-qa(id: 0, n, label, answer, question) = {
+  let lesson-qa(id: 0, notes: none, n, label, answer, question) = {
     let ans = cue-cell({
       css(t.cueTerm, label)
       push-fill(none)
@@ -1013,10 +1046,10 @@
       mark("row", id: id)
       row-grid(ans, q)
     }
-    keep-whole(above: s.rowGap + hl(body), width: "text", b)
+    keep-whole(above: s.rowGap + hl(body), width: "text", notes: notes, b)
   }
 
-  let summary-row(label, it) = {
+  let summary-row(notes: none, label, it) = {
     let r = t.summaryText
     let lab = cue-cell(css((..t.cueTerm, fill: t.label.fill), label))
     let txt = {
@@ -1025,7 +1058,7 @@
       css(r, it)
       pop-fill()
     }
-    keep-whole(above: L.summaryAbove + hl(body), width: "text", block(above: 0pt, below: 0pt, {
+    keep-whole(above: L.summaryAbove + hl(body), width: "text", notes: notes, block(above: 0pt, below: 0pt, {
       // A row of its own, so the running head stays off a page it starts.
       row-mark("summary")
       row-grid(lab, txt)
@@ -1046,6 +1079,8 @@
     struck: struck,
     tag: tag,
     url-text: url-text,
+    url-note: url-note,
+    long-word: long-word,
     anchor: anchor,
     jump: jump,
     link-note: link-note,

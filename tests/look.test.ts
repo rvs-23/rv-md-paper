@@ -119,7 +119,7 @@ describe("the flags", () => {
     expect(atkinson.type.title!.size).toBe(second.print.title.size);
     expect(atkinson.page.A4.headerTop).toBeCloseTo(snow.page.A4.headerTop * (second.page.top / main.page.top));
     expect([snow, atkinson].map((t) => (t.form.radius as Raw).code)).toEqual([`${main.radius * 0.75}pt`, `${second.radius * 0.75}pt`]);
-    expect(lookMark(snow, resolveOptions({}, {}))!.data).not.toBe(lookMark(atkinson, resolveOptions({ font: "atkinson" }, {}))!.data);
+    expect(lookMark(snow, resolveOptions({}, {}))!.svg).not.toBe(lookMark(atkinson, resolveOptions({ font: "atkinson" }, {}))!.svg);
   });
 });
 

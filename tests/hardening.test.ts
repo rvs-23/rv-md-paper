@@ -70,6 +70,36 @@ describe("content is kept", () => {
     expect(preprocess("$$\nE = m c ^2\n$$\nText ^block-1")).toBe("$$\nE = m c ^2\n$$\nText");
   });
 
+  it("a block id beside $$ goes, and a superscript stays", () => {
+    expect(preprocess("Costs $$ a lot ^my-id")).toBe("Costs $$ a lot");
+    expect(preprocess("$$x ^2$$ ^my-id")).toBe("$$x ^2$$");
+    expect(preprocess("So $$x ^2\n+ y ^2$$ holds ^my-id")).toBe("So $$x ^2\n+ y ^2$$ holds");
+  });
+
+  it("a %% in a formula hides nothing outside it", () => {
+    expect(preprocess("$$a %% b$$\n\nText.\n\n$$c %% d$$\n")).toBe("$$a \\%\\% b$$\n\nText.\n\n$$c \\%\\% d$$\n");
+    // In a block it is a LaTeX comment, to the end of its line.
+    expect(preprocess("$$\nx %% one\n+ y %% two\n$$\nText %%gone%% here")).toBe("$$\nx %% one\n+ y %% two\n$$\nText  here");
+    expect(preprocess("$a %%gone%% b$ and $5 %%gone%% or $6")).toBe("$a  b$ and $5  or $6");
+  });
+
+  it("a comment beside dollar signs stays hidden", () => {
+    // Two prices look like a formula, and a `$$` that nothing closes is text.
+    expect(preprocess("It costs $20 %% check US$\nbefore %% now.\n\nKept.\n\n%%hidden%%\n\nEnd.")).toBe("It costs $20 \n now.\n\nKept.\n\n\n\nEnd.");
+    expect(preprocess("Costs $$ a lot\nand %%gone%% more")).toBe("Costs $$ a lot\nand  more");
+    expect(preprocess("$$ signs %%gone\ngone%% here")).toBe("$$ signs \n here");
+  });
+
+  it("a link to the heading of an embedded section leads to the embed", async () => {
+    const r = await render({
+      "note.md": "![[Other#Part]]\n",
+      "Other.md": "## Part\n\n[up](#part) and [away](#later).\n\n## Later\n\nMore.\n",
+    });
+    const label = /#jump\("([^"]+)", under: true\)\[up\]/.exec(r.typst)![1];
+    expect(r.typst).toContain(`#note-embed("Other › Part")[\n#anchor("${label}")`);
+    expect(r.typst).not.toContain("[away]");
+  });
+
   it("comments stay inside indented code, and go from list continuations", () => {
     expect(preprocess("Para.\n\n    code 50%% and %%x%% done\n")).toContain("50%% and %%x%% done");
     expect(preprocess("- item\n\n    more %%hidden%% text\n")).toBe("- item\n\n    more  text\n");

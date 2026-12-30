@@ -328,6 +328,7 @@ function resolveEmbed(e: EmbedNode, dir: string, index: FileIndex, warnings: str
   const { body } = splitFrontMatter(readFileSync(p, "utf8"), (reason) =>
     warnings.push(`embed ${e.target}: ${reason.split("\n")[0]!.replace(/:$/, "")}`));
   let tree = parseMarkdown(body, warnings);
+  let heading: string | undefined;
   const name = basename(p, extname(p));
   if (anchor) {
     const section = sliceSection(tree, anchor);
@@ -335,15 +336,16 @@ function resolveEmbed(e: EmbedNode, dir: string, index: FileIndex, warnings: str
       warnings.push(`embed not found: ${e.target}`);
       return { kind: "missing" };
     }
-    tree = section;
+    tree = section.tree;
+    heading = section.heading;
   }
   prepareAssets(tree, p, index, warnings, 1);
   const label = anchor ? `${name} › ${anchor.replace(/^\^/, "")}` : name;
-  return { kind: "note", label, tree };
+  return { kind: "note", label, tree, heading };
 }
 
-/** The section under the heading named `anchor`, up to the next heading of the same or higher level. */
-function sliceSection(tree: Root, anchor: string): Root | null {
+/** The section under the heading named `anchor`, up to the next heading of the same or higher level, and that heading. */
+function sliceSection(tree: Root, anchor: string): { tree: Root; heading: string } | null {
   const want = anchor.trim().toLowerCase();
   // An orientation section wraps its heading and body; unwrapped, the note reads as
   // written, and the embed ignores the orientation, as other containers do.
@@ -356,7 +358,7 @@ function sliceSection(tree: Root, anchor: string): Root | null {
   while (j < kids.length && !(kids[j]!.type === "heading" && (kids[j] as Heading).depth <= depth)) j++;
   // Footnote definitions usually sit at the end of the note, outside the section.
   const defs = kids.filter((k, x) => k.type === "footnoteDefinition" && (x < i + 1 || x >= j));
-  return { type: "root", children: [...kids.slice(i + 1, j), ...defs] };
+  return { tree: { type: "root", children: [...kids.slice(i + 1, j), ...defs] }, heading: plain(kids[i]!) };
 }
 
 function plain(n: RootContent): string {

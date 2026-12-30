@@ -114,7 +114,7 @@ export function resolveTheme(tokens: Tokens, o: Options): Theme {
     figureLabelColumn: mm(C.figure.labelColumn * ss), pxPerInch: C.figure.pxPerInch,
     linkUnderline: pt(C.link.underline), linkOffset: pt(C.link.offset),
     markPadX: mm(C.mark.padX), inlineCodePadX: mm(C.inlineCodePadX), inlineCodeScale: em(C.inlineCodeScale),
-    inlineMathScale: em(C.inlineMathScale),
+    inlineMathScale: em(C.inlineMathScale), mathShrinkTo: C.mathShrinkTo,
     keepWithNext: pt(C.keepWithNext * ss),
     logoHeight: mm(C.logo.height * ss),
     watermarkSize: pt(C.watermark.size * ts), watermarkAngle: new Raw(`${C.watermark.angle}deg`), watermarkFill: c[C.watermark.tone],

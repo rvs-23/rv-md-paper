@@ -73,6 +73,7 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
   let inList = false;
   let indented = false;
   const lines = src.split("\n");
+  const lastDollars = src.includes("$$") ? src.slice(0, src.lastIndexOf("$$")).split("\n").length - 1 : -1;
   for (const [at, line] of lines.entries()) {
     // Fences inside callouts and quotes start after `>` markers.
     const bare = line.replace(/^\s*(?:>\s?)*/, "");
@@ -106,6 +107,8 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     // Strip comments outside code spans, possibly spanning lines.
     let res = "";
     let i = 0;
+    // Only a formula that is closed somewhere: else it could be text, with a comment to hide.
+    let formulaEnds = inMath !== null && at <= lastDollars;
     while (i < line.length) {
       if (inComment) {
         const end = line.indexOf("%%", i);
@@ -123,6 +126,19 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
         res += line.slice(i, stop);
         i = stop;
         continue;
+      }
+      // A `%%` in a formula never opens a comment that would reach outside it.
+      if (formulaEnds || (line.startsWith("$$", i) && line[i - 1] !== "\\")) {
+        const whole = formulaEnds ? null : ONE_LINE_FORMULA.exec(line.slice(i))?.[0];
+        const opens = !formulaEnds && !whole && at < lastDollars && /^(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)*$/.test(line.slice(0, i));
+        if (formulaEnds || whole || opens) {
+          const close = line.indexOf("$$", i);
+          const stop = whole ? i + whole.length : formulaEnds && close >= 0 ? close + 2 : line.length;
+          formulaEnds = false;
+          res += formulaComments(line.slice(i, stop), !!whole);
+          i = stop;
+          continue;
+        }
       }
       if (line.startsWith("%%", i)) {
         if (literal?.line === at && literal.col === i) res += "%%";
@@ -143,11 +159,14 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     // `$$` inside a code span is text, not a maths fence.
     let dollars = 0;
     outsideCode(res, (part) => ((dollars += (part.match(/\$\$/g) ?? []).length), part));
-    if (!inMath && !dollars) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
     if (dollars % 2) {
       const opensLine = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*\$\$/.test(bare);
       inMath = inMath === "block" ? null : opensLine ? "block" : inMath ? null : "inline";
     }
+    // A `$$` that nothing closes before the paragraph ends is text.
+    const stray = inMath === "inline" && !closesLater(lines, at);
+    if (stray) inMath = null;
+    if (!inMath) res = res.replace(/\s+\^[A-Za-z0-9-]+\s*$/, "");
     // Pandoc-style attributes: most are dropped. `{.pagebreak}`, `{.landscape}` and
     // `{.portrait}` on a `##`–`######` heading stay on the heading for headingClasses
     // to read from the parsed tree. `{#fig:x}` / `{#eq:y}` ids become marker comments
@@ -202,6 +221,31 @@ export function preprocess(src: string, warnings?: string[], literal?: { line: n
     return preprocess(src, warnings, opened);
   }
   return out.join("\n");
+}
+
+/** A `$$` formula on one line, at the start of the text. Not `$…$`: two prices around a comment look the same. */
+const ONE_LINE_FORMULA = /^\$\$(?:[^$\\]|\\.)+\$\$/;
+
+/**
+ * A formula, or one line of it, without its `%%comments%%`. LaTeX reads what is left of
+ * a `%%` as a comment to the end of the line. On one line that would cut the formula,
+ * so there it prints.
+ */
+function formulaComments(tex: string, oneLine: boolean): string {
+  const parts: string[] = [""];
+  for (const [t] of tex.matchAll(/\\[\s\S]|%%|[\s\S]/g)) {
+    if (t === "%%") parts.push("");
+    else parts[parts.length - 1] += t;
+  }
+  const unclosed = parts.length % 2 === 0;
+  const last = unclosed ? parts.pop()! : "";
+  return parts.filter((_, i) => i % 2 === 0).join("") + (unclosed ? (oneLine ? "\\%\\%" : "%%") + last : "");
+}
+
+/** Whether a `$$` follows in the lines after `at`, before a blank one. */
+function closesLater(lines: string[], at: number): boolean {
+  for (let i = at + 1; i < lines.length && lines[i]!.replace(/[>\s]/g, "") !== ""; i++) if (lines[i]!.includes("$$")) return true;
+  return false;
 }
 
 const PAGE_CLASSES = [".pagebreak", ".landscape", ".portrait"];
@@ -396,11 +440,12 @@ export function parseMarkdown(body: string, warnings?: string[]): Root {
     .use(remarkDirective)
     .parse(src) as Root;
   dollarsAsText(tree, src);
-  displayMathParagraphs(tree, src);
   // Text and leaf directives (`:name`, `::name`) would eat ordinary text like `5:45`; restore their source.
   restoreTextDirectives(tree, src);
   resolveReferences(tree, src);
   walk(tree);
+  // After walk, so a formula straight under a callout's title is alone in its paragraph.
+  displayMathParagraphs(tree, src);
   headingClasses(tree);
   // After walk, so Obsidian embeds are embed nodes an id can attach to.
   applyMarkers(tree);

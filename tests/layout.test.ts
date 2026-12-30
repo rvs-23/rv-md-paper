@@ -173,8 +173,7 @@ describe.skipIf(!hasPoppler)("wide tables", () => {
 
 describe.skipIf(!hasPoppler)("what fits on a page", () => {
   /** Every word of a note's PDF with its page and edges, in pt. */
-  const words = async (md: string, flags: Record<string, string> = {}) => {
-    const sub = mkdtempSync(join(dir, "fit-"));
+  const words = async (md: string, flags: Record<string, string> = {}, sub = mkdtempSync(join(dir, "fit-"))) => {
     writeFileSync(join(sub, "note.md"), md);
     const p = await prepare(join(sub, "note.md"), flags, null);
     const out = join(sub, "out.pdf");
@@ -203,6 +202,23 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
     expect(at("End").x1).toBeLessThan(at("(1)").x0);
   });
 
+  it("a formula too long to shrink breaks into lines, and still counts", async () => {
+    const sum = Array.from({ length: 80 }, (_, i) => `z_{${i}}`).join("+");
+    const all = await words(`# T\n\n$$${sum}$$\n\n$$\\text{Next}$$ {#eq:n}\n\nSee [@eq:n].\n`);
+    for (const x of all) expect(x.x1, x.w).toBeLessThanOrEqual(right + 1);
+    const y = all.filter((x) => x.w.startsWith("𝑧")).map((x) => x.y);
+    expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(40);
+    const numbers = all.filter((x) => /^\(\d\)/.test(x.w));
+    expect(numbers.map((x) => x.w.slice(0, 3))).toEqual(["(1)", "(2)", "(2)"]);
+  });
+
+  it("a wide matrix can't break, so it shrinks as far as it must", async () => {
+    const cells = Array.from({ length: 9 }, (_, i) => `\\text{Column${i}abc}`).join(" & ");
+    const all = await words(`# T\n\n$$\\begin{pmatrix} ${cells} \\end{pmatrix}$$\n`);
+    const last = all.find((x) => x.w.includes("Column8"))!;
+    expect(last.x1).toBeLessThan(all.find((x) => x.w.includes("(1)"))!.x0);
+  });
+
   it("the column with the most text gets the most room", async () => {
     // Many points, each as short as the other cells: only together are they long.
     const notes = Array.from({ length: 12 }, (_, i) => `Point ${i} is about as long as a cell`).join("<br>");
@@ -219,6 +235,77 @@ describe.skipIf(!hasPoppler)("what fits on a page", () => {
       const all = await words(`# T\n\n${Array.from({ length: lines }, (_, i) => `Filler ${i}.`).join("\n\n")}\n\n${code}\n`);
       const keys = all.filter((x) => /^key\d/.test(x.w));
       expect(keys.filter((x) => x.page === keys[0]!.page).length, `${lines} filler lines`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it.each([
+    ["cornell", "CITE this.[^a] A second line of text follows here."],
+    ["cornell", "> [!tip] Tip\n> A claim to CITE.[^a]"],
+    ["cornell", "| A | B |\n|---|---|\n| CITE[^a] | 1 |\n| x | 2 |\n| y | 3 |"],
+    ["note", "Text that has to CITE a [page](https://example.com/SOURCE)."],
+    ["note", "- CITE[^a]\n- Another point"],
+    ["cornell", `### Row\n\n'${"Plain words that go on and on. ".repeat(10)}' CITE[^a]`],
+    ["note", "\u0060\u0060\u0060text\nCITE\n2\n3\n4\n5\n6\n\u0060\u0060\u0060"],
+  ])("a footnote stays on the page of its line (%s: %s)", async (type, text) => {
+    // Around the end of a page, one length in every few used to leave the footnote behind.
+    const lengths = Array.from({ length: 9 }, (_, i) => 16 + i);
+    const apart = await Promise.all(lengths.map(async (n) => {
+      const filler = Array.from({ length: n }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const all = await words(`# T\n\n## One\n\n${filler}\n\n## Two${text.includes("[") ? "" : "[^a]"}\n\n${text}\n\n[^a]: SOURCE of it.\n`, { type });
+      const page = (w: string) => all.find((x) => x.w.includes(w))!.page;
+      return page("CITE") === page("SOURCE") ? null : n;
+    }));
+    expect(apart.filter((n) => n !== null)).toEqual([]);
+  });
+
+  it("the footnotes of something longer than a page stay near their lines", async () => {
+    const ids = [..."abcdefghijkl"];
+    const text = ids.map((id) => `${"Many words here. ".repeat(24)}CITE${id}[^${id}]`);
+    const notes = ids.map((id) => `[^${id}]: SOURCE${id} of it.`).join("\n");
+    const embed = mkdtempSync(join(dir, "embed-"));
+    writeFileSync(join(embed, "long.md"), `${text.join("\n\n")}\n\n${notes}\n`);
+    const cases: [string, string, string?][] = [
+      ["note", "## Head\n\n![[long]]\n", embed],
+      ["cornell", `## Head\n\nText.\n\n${["> [!summary]", ...text].join("\n>\n> ")}\n\n${notes}\n`],
+      ["note", `| A | B |\n|---|---|\n${text.slice(0, 7).map((x) => `| ${x} | ${"More words. ".repeat(30)} |`).join("\n")}\n\n${notes}\n`],
+    ];
+    for (const [type, md, sub] of cases) {
+      const all = await words(`# T\n\n${md}`, { type }, sub);
+      const page = (w: string) => all.find((x) => x.w.startsWith(w))?.page;
+      const pages = ids.map((id) => [page(`CITE${id}`), page(`SOURCE${id}`)]).filter(([cite]) => cite) as [number, number][];
+      expect(Math.max(...pages.map(([cite]) => cite))).toBeGreaterThan(1);
+      for (const [cite, source] of pages) expect(Math.abs(cite - source), `${type}: ${pages.join(" | ")}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it.each(["", "[^a]"])("two headings in a row stay with the text under them (note: '%s')", async (cite) => {
+    const lengths = Array.from({ length: 12 }, (_, i) => 14 + i);
+    const apart = await Promise.all(lengths.map(async (n) => {
+      const filler = Array.from({ length: n }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const table = "| A | B |\n|---|---|\n| x | 1 |\n| y | 2 |\n| z | 3 |";
+      const all = await words(`# T\n\n${filler}\n\n## Upper\n\n### Middle${cite}\n\n#### Lower\n\n${table}\n\n[^a]: Source.\n`);
+      const page = (w: string) => all.find((x) => x.w.startsWith(w))!.page;
+      return new Set(["Upper", "Middle", "Lower", "x"].map(page)).size === 1 ? null : n;
+    }));
+    expect(apart.filter((n) => n !== null)).toEqual([]);
+  });
+
+  it("a word longer than the line breaks: in the title, a heading, text and a list", async () => {
+    const long = "Donaudampfschifffahrtsgesellschaft".repeat(4);
+    const all = await words(`# ${long}\n\n## ${long}\n\nText ${long}\n\n- ${long}\n\n> [!note] ${long}\n> ${long}\n`);
+    // Typst 0.14 counts the invisible break after the last letter: about 3 pt in a title.
+    for (const x of all) expect(x.x1, x.w).toBeLessThanOrEqual(right + 4);
+  });
+
+  it("a row in a table with pictures never splits across two pages", async () => {
+    const text = `${"One sentence about this screen that takes some room. ".repeat(10)}Lastword`;
+    for (let lines = 19; lines <= 25; lines++) {
+      const sub = mkdtempSync(join(dir, "row-"));
+      writeFileSync(join(sub, "pic.png"), readFileSync(join(process.cwd(), "examples/images/circle-of-fifths.png")));
+      const filler = Array.from({ length: lines }, (_, i) => `Filler ${i}.`).join("\n\n");
+      const all = await words(`# T\n\n${filler}\n\n| A | B |\n|---|---|\n| ![\\|24](pic.png) | ok |\n| Second | ${text} |\n`, {}, sub);
+      const page = (w: string) => all.find((x) => x.w === w)!.page;
+      expect(page("Lastword"), `${lines} filler lines`).toBe(page("Second"));
     }
   });
 
